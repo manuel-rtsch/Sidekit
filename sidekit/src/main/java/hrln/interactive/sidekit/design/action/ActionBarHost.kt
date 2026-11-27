@@ -69,7 +69,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import hrln.interactive.sidekit.design.components.SidekitIconImage
+import hrln.interactive.sidekit.design.confirmHapticConstant
 import hrln.interactive.sidekit.design.motion.SidekitMotion
+import hrln.interactive.sidekit.design.rejectHapticConstant
 import hrln.interactive.sidekit.design.theme.SidekitIndication
 import hrln.interactive.sidekit.design.theme.SidekitTheme
 import hrln.interactive.sidekit.design.theme.contentColorFor
@@ -512,8 +514,8 @@ private fun SlotSurface(slot: ActionSlot, model: ActionBarModel, focusRequester:
             ) {
                 view.performHapticFeedback(
                     when (slot.action.tone) {
-                        ActionTone.Secondary -> HapticFeedbackConstants.CONFIRM
-                        ActionTone.Destructive -> HapticFeedbackConstants.REJECT
+                        ActionTone.Secondary -> confirmHapticConstant()
+                        ActionTone.Destructive -> rejectHapticConstant()
                         else -> HapticFeedbackConstants.VIRTUAL_KEY
                     }
                 )

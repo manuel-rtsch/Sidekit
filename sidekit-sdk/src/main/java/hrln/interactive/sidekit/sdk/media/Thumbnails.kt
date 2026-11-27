@@ -4,10 +4,12 @@ import android.app.ActivityManager
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.CancellationSignal
 import android.util.LruCache
 import android.util.Size
@@ -39,9 +41,10 @@ import kotlinx.coroutines.withContext
  * Small bitmaps for grids, rows and the action bar (photo tiles, video rows, album art), shared
  * by all the media apps so one budget bounds them all.
  *
- * - Loaded with [ContentResolver.loadThumbnail], which reads MediaProvider's cached thumbnail
- *   rather than decoding the original, then cropped and scaled to exactly the size drawn, in
- *   RGB_565 (no alpha in photos): a 113 x 104 tile costs 23 KB.
+ * - Loaded from MediaProvider's thumbnail cache on Android 10+ ([ContentResolver.loadThumbnail]),
+ *   and by decoding the original below that, where the platform has no cache to ask. Either way
+ *   the bitmap is cropped and scaled to exactly the size drawn, in RGB_565 (no alpha in photos):
+ *   a 113 x 104 tile costs 23 KB.
  * - The cache is an LRU sized from [ActivityManager.getMemoryClass]: 1/32 of the heap, 8 MB on
  *   the Sidephone's 256 MB class, roughly 350 tiles. Bitmaps are never recycled by hand; an entry
  *   that falls out is freed by the GC once no tile draws it.
@@ -79,14 +82,54 @@ object Thumbnails {
             // A tile that leaves the screen cancels its decode inside MediaProvider too.
             val cancel = coroutineContext[Job]?.invokeOnCompletion { if (it != null) signal.cancel() }
             try {
-                val raw = context.contentResolver.loadThumbnail(uri, Size(w, h), signal)
-                cropTo(raw, w, h).also { cache.put(key, it) }
+                val raw = decode(context.contentResolver, uri, w, h, signal)
+                if (raw == null) null else cropTo(raw, w, h).also { cache.put(key, it) }
             } catch (_: Exception) {
                 null
             } finally {
                 cancel?.dispose()
             }
         }
+    }
+
+    /**
+     * The closest thing to a thumbnail the platform can give.
+     *
+     * Android 10 added [ContentResolver.loadThumbnail]; below it MediaProvider keeps no cache, so
+     * the original is decoded with `inSampleSize` chosen from its bounds. That is a heavier read
+     * than a cache hit, which is why the decode pool stays at two and the result is cached here.
+     */
+    private fun decode(
+        resolver: ContentResolver,
+        uri: Uri,
+        w: Int,
+        h: Int,
+        signal: CancellationSignal
+    ): Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        resolver.loadThumbnail(uri, Size(w, h), signal)
+    } else {
+        decodeSampled(resolver, uri, w, h, signal)
+    }
+
+    /** Bounds pass, then a sampled decode: never more pixels than the tile needs. */
+    private fun decodeSampled(
+        resolver: ContentResolver,
+        uri: Uri,
+        w: Int,
+        h: Int,
+        signal: CancellationSignal
+    ): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= w && bounds.outHeight / (sample * 2) >= h) sample *= 2
+        if (signal.isCanceled) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     }
 
     fun clear() {

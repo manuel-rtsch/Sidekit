@@ -50,6 +50,7 @@ import androidx.compose.ui.util.lerp
 import hrln.interactive.sidekit.design.R
 import hrln.interactive.sidekit.design.icons.SidekitIcon
 import hrln.interactive.sidekit.design.motion.SidekitMotion
+import hrln.interactive.sidekit.design.rejectHapticConstant
 import hrln.interactive.sidekit.design.theme.SidekitTheme
 import kotlin.math.min
 import kotlinx.coroutines.Job
@@ -262,7 +263,7 @@ fun SidekitSwipeRow(
                         .fillMaxHeight()
                         .clickable(role = Role.Button, onClickLabel = swipeAction.label, indication = null, interactionSource = null) {
                             view.performHapticFeedback(
-                                if (swipeAction.destructive) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.CONTEXT_CLICK
+                                if (swipeAction.destructive) rejectHapticConstant() else HapticFeedbackConstants.CONTEXT_CLICK
                             )
                             performAction()
                         }

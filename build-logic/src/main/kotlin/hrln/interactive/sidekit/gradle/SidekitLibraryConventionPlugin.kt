@@ -18,7 +18,7 @@ class SidekitLibraryConventionPlugin : Plugin<Project> {
             }
 
             defaultConfig {
-                minSdk = 31
+                minSdk = 28
             }
 
             compileOptions {
