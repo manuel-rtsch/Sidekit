@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.13.2 — 2026-11-27
+
+- **The libraries run on Android 9.** `sidekit-design` and `sidekit-sdk` dropped their `minSdk`
+  from 31 to 28, so a host that supports Android 9 can depend on them. The Sidekit app itself
+  still needs Android 12: this changes what the artifacts accept, not what the app requires.
+- **Haptics no longer go silent below Android 11.** `CONFIRM` and `REJECT` only exist from API 30,
+  and passing an unknown id to `performHapticFeedback` is a no-op. `confirmHapticConstant()` and
+  `rejectHapticConstant()` resolve the expressive tick where the platform has it and the nearest
+  ordered tick below, so the action bar's secondary press and a destructive warning still buzz.
+- **Thumbnails work below Android 10.** `ContentResolver.loadThumbnail` is API 29, so photos and
+  album art are decoded from the original with a sampled `BitmapFactory` decode there instead,
+  keeping the same downsample, `RGB_565` config and cancellation handling as the Q+ path.
+
 ## v1.13.1 — 2026-11-26
 
 - **The Sundial corners keep Search and Playing Now on the library's category row too.** The
