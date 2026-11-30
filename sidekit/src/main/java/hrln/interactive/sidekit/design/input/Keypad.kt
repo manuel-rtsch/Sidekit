@@ -87,6 +87,14 @@ class Keypad internal constructor(
     /** True when text is typed on the keypad itself, so the virtual keyboard never opens. */
     val typing: Boolean get() = module.typesOnKeypad
 
+    /**
+     * True while a [SidekitTextField][hrln.interactive.sidekit.design.components.SidekitTextField]
+     * owns the keypad. Keys with a custom extra action (a Delete key that focuses the action bar,
+     * say) leave the key alone in that state, exactly as [holdAction] does. It is also the state
+     * in which [translateForUi] stops applying the keypad's navigation defaults.
+     */
+    val textFocused: Boolean get() = session != null
+
     @Volatile private var words: T9Words = T9Words.Empty
     private var wordsJob: Job? = null
     private val userWords = T9UserWords()
@@ -145,7 +153,7 @@ class Keypad internal constructor(
      */
     fun translateForUi(raw: KeyEvent): KeyEvent? {
         var event = mapper.translate(raw) ?: return null
-        if (mapper.customModule == null && session == null) {
+        if (mapper.customModule == null && !textFocused) {
             NavControls.applyDefault(detected, event.keyCode)
                 ?.takeUnless { fallbacks.isNotEmpty() && isTypingKey(event.keyCode) }
                 ?.let { event = event.withCode(it) }
@@ -234,7 +242,7 @@ class Keypad internal constructor(
      * keyboard or a headset) is not the keypad.
      */
     fun holdAction(code: Int, source: KeyEvent): Int? {
-        if (mapper.customModule != null || session != null) return null
+        if (mapper.customModule != null || textFocused) return null
         if (!KeypadDetector.isKeypadEvent(source.device?.name, source.deviceId)) return null
         return NavControls.holdFor[module]?.get(code)
     }

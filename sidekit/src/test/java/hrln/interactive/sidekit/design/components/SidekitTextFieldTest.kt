@@ -36,6 +36,8 @@ import hrln.interactive.sidekit.design.input.LocalKeypad
 import hrln.interactive.sidekit.design.input.T9Words
 import hrln.interactive.sidekit.design.theme.SidekitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -172,6 +174,30 @@ class SidekitTextFieldTest {
         compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.CtrlLeft) }
         compose.waitForIdle()
         compose.onNodeWithTag("below").assertIsFocused()
+    }
+
+    @Test
+    fun `a focused field owns the keypad until focus leaves`() {
+        lateinit var keypad: Keypad
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            keypad = remember { Keypad.forTesting(scope, T9Words.parse("hello\nhelp"), KeypadModule.T9) }
+            CompositionLocalProvider(LocalKeypad provides keypad) {
+                SidekitTheme {
+                    Column {
+                        FocusStop("above")
+                        SidekitTextField(rememberTextFieldState(""), singleLine = true)
+                    }
+                }
+            }
+        }
+        compose.onNode(hasSetTextAction()).requestFocus()
+        compose.waitForIdle()
+        assertTrue(keypad.textFocused)
+
+        compose.onNodeWithTag("above").requestFocus()
+        compose.waitForIdle()
+        assertFalse(keypad.textFocused)
     }
 
     /** A T9 field inside the canvas, where its typing bar can publish itself. */

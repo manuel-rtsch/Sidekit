@@ -36,7 +36,13 @@ class SidekitInputController(
     private val onBack: () -> Unit,
     private val onHome: () -> Unit = {},
     private val onSearch: () -> Unit = {},
-    private val onPlayingNow: () -> Unit = {}
+    private val onPlayingNow: () -> Unit = {},
+    /**
+     * A host's own keys, offered before module detection, mapping and holds. Returning true
+     * consumes the event, so module detection never sees it. This is for keypads Sidekit does not
+     * model, never for a module's keys.
+     */
+    private val onKey: (KeyEvent) -> Boolean = { false }
 ) {
     /**
      * The second layer of a module that has no dedicated key for a chrome action: the Sundial's
@@ -63,6 +69,10 @@ class SidekitInputController(
      * dispatch it.
      */
     fun handle(raw: KeyEvent): Boolean {
+        // The host sees the raw event first: a key from a keypad Sidekit does not model must be
+        // able to act before detection or a module's own hold claims the same code. A consumed
+        // event is invisible to the rest of the loop, detection included.
+        if (onKey(raw)) return true
         // Detect the module from the raw key before navigation rewrites it, so a first QWERTY press
         // on a letter that is also a navigator (T/D/B/J) still reveals the module.
         keypad.observe(raw)

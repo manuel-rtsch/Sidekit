@@ -53,7 +53,8 @@ abstract class SidekitActivity : ComponentActivity() {
             onBack = { onBackPressedDispatcher.onBackPressed() },
             onHome = ::onSidekitHome,
             onSearch = ::onSidekitSearch,
-            onPlayingNow = ::onSidekitPlayingNow
+            onPlayingNow = ::onSidekitPlayingNow,
+            onKey = ::onSidekitKey
         )
     }
 
@@ -96,12 +97,30 @@ abstract class SidekitActivity : ComponentActivity() {
     /** A controller's Y key, or OK / Enter held on T9 and the mini QWERTY. */
     protected open fun onSidekitPlayingNow() {}
 
+    /**
+     * A host's own key handler, offered every raw key, presses and releases alike, before Sidekit's
+     * module detection, mapping and holds. Returning true consumes the event.
+     *
+     * This is for a keypad Sidekit does not model: a phone with extra keys beside a D-pad. A key
+     * Sidekit already understands belongs in a module, because a consumed event never reaches
+     * [Keypad.observe], the custom mapping or a module's hold. A host must therefore leave Back,
+     * Options and the module's own keys alone.
+     */
+    protected open fun onSidekitKey(event: KeyEvent): Boolean = false
+
+    /**
+     * App-specific pause work, called before the shared input loop forgets its holds. A host that
+     * keeps hold state of its own for [onSidekitKey] resets it here.
+     */
+    protected open fun onSidekitPause() {}
+
     final override fun onResume() {
         super.onResume()
         onSidekitResume(keypad)
     }
 
     final override fun onPause() {
+        onSidekitPause()
         input.reset()
         super.onPause()
     }

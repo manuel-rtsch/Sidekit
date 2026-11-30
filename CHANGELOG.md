@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.13.5 — 2026-11-30
+
+- **A host can translate the keys of a keypad Sidekit does not model.** `SidekitActivity` grew
+  `onSidekitKey`, offered every raw key — press, release and repeat — before module detection, the
+  custom mapping and the module's holds, and `SidekitInputController` takes the matching `onKey`
+  callback. Returning true consumes the event, so a consumed key is invisible to detection: this is
+  for a phone with extra keys beside a D-pad, never for a key Sidekit already understands. A host
+  holding its own key state can reset it in the new `onSidekitPause`, which runs at the same point
+  as the input loop's own reset. Sidetrack's Cat S22 Delete and mic-mute keys are the first user.
+- **A text field's ownership of the keypad is public.** `Keypad.textFocused` exposes the state
+  `holdAction` and `translateForUi` already used — true while a `SidekitTextField` is focused — so a
+  host key with an extra action can leave Delete alone while the field owns it. Both internals now
+  read the property instead of checking the session themselves, so the rule stays in one place.
+
 ## v1.13.4 — 2026-11-30
 
 - **Remote artwork retries a failed load instead of staying blank.** `RemoteArtworkImage` made one
