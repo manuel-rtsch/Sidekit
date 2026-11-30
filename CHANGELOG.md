@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.13.3 — 2026-11-30
+
+- **A list keeps the row above the cursor when it scrolls up, not only down.** `SidekitList`'s
+  focus band left a focused row flush under the title when the cursor arrived from below, so
+  turning around pinned it to the very top edge with no context over it. Focus now parks the row
+  one slot below the title in either direction and the list follows it, like a wheel menu; the
+  first row of a list still sits flush, because the scroll clamps at the start.
+
 ## v1.13.2 — 2026-11-27
 
 - **The libraries run on Android 9.** `sidekit-design` and `sidekit-sdk` dropped their `minSdk`

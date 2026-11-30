@@ -117,9 +117,14 @@ fun SidekitList(
 }
 
 /**
- * Where D-pad focus scrolls a list to: the focused row is kept in the top two slots under the
- * title, where the list fade is lightest and the action bar is far away. Moving down a long list
- * scrolls it a row at a time, like a wheel menu.
+ * Where D-pad focus scrolls a list to: the focused row is kept in the second slot under the title,
+ * so the row before it stays on screen in either direction. Moving through a long list scrolls it
+ * a row at a time both ways, like a wheel menu.
+ *
+ * The row above is the point of the slot rather than a side effect of moving down: a focused row
+ * that sits flush under the title has no context over it, and a list that only scrolls on the way
+ * down keeps the cursor pinned at the very top edge after the user turns around. The first row of
+ * a list cannot have anything above it; the scroll is clamped at the start, so it still sits flush.
  *
  * The slot is one item deep, measured from the item being brought into view rather than from the
  * `itemHeight` token: a list whose rows are shorter or taller than the token (an app that sizes
@@ -127,19 +132,14 @@ fun SidekitList(
  * the difference between the token and the real row as a sliver of the previous row under the
  * title: 4 dp for a 97 dp row, 26 dp for a 78 dp one.
  */
-private class FocusBand(
+internal class FocusBand(
     private val top: Float,
-    /** Between rows; the band is one item plus this gap deep. */
+    /** Between rows; the slot below the title is one item plus this gap down. */
     private val rowGap: Float,
     private val hasFocus: () -> Boolean
 ) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         if (!hasFocus()) return 0f
-        val bandEnd = top + size + rowGap
-        return when {
-            offset < top -> offset - top
-            offset > bandEnd -> offset - bandEnd
-            else -> 0f
-        }
+        return offset - (top + size + rowGap)
     }
 }
