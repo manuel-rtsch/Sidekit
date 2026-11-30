@@ -1,0 +1,152 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "hrln.interactive.sidekit",
+    "module": "sidekit-sdk",
+    "version": "1.13.4",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "hrln.interactive.sidekit",
+          "module": "sidekit-design",
+          "version": {
+            "requires": "1.13.4"
+          }
+        },
+        {
+          "group": "androidx.core",
+          "module": "core-ktx",
+          "version": {
+            "requires": "1.19.1"
+          }
+        },
+        {
+          "group": "androidx.activity",
+          "module": "activity-compose",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "sidekit-sdk-1.13.4.aar",
+          "url": "sidekit-sdk-1.13.4.aar",
+          "size": 248977,
+          "sha512": "00a7ff7e2909c7ca0f74b0f30f21cac8b3810dd0f87bdbaf7fe71b30d5f850928d9b25e9e20cd80121379f48b3ca2fa59b9fa04ca31b2ca2c984c97f2d407a4b",
+          "sha256": "a1d244184fddcfaf3d98f13a41554b1559ef5876eb606ecc142ff04e34a83f48",
+          "sha1": "a6eff8f2d6673cbe2162fdcc48ea0906ce23df7e",
+          "md5": "68e45b0d659606dc890e5baab4bb8397"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "hrln.interactive.sidekit",
+          "module": "sidekit-design",
+          "version": {
+            "requires": "1.13.4"
+          }
+        },
+        {
+          "group": "androidx.core",
+          "module": "core-ktx",
+          "version": {
+            "requires": "1.19.1"
+          }
+        },
+        {
+          "group": "androidx.activity",
+          "module": "activity-compose",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "sidekit-sdk-1.13.4.aar",
+          "url": "sidekit-sdk-1.13.4.aar",
+          "size": 248977,
+          "sha512": "00a7ff7e2909c7ca0f74b0f30f21cac8b3810dd0f87bdbaf7fe71b30d5f850928d9b25e9e20cd80121379f48b3ca2fa59b9fa04ca31b2ca2c984c97f2d407a4b",
+          "sha256": "a1d244184fddcfaf3d98f13a41554b1559ef5876eb606ecc142ff04e34a83f48",
+          "sha1": "a6eff8f2d6673cbe2162fdcc48ea0906ce23df7e",
+          "md5": "68e45b0d659606dc890e5baab4bb8397"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "sidekit-sdk-1.13.4-sources.jar",
+          "url": "sidekit-sdk-1.13.4-sources.jar",
+          "size": 50046,
+          "sha512": "3b5f4bd631e280ee160fe608ecac86cd265bc807eefc5071c228c2c14b9f401f790aaa67c34b6a447fe3a60c798c3e11e5542fbc03082bd6d5322f8b87db4dca",
+          "sha256": "af1afa2f22edbdf60c4bab8d60343312a2696434060a987ac9a097e397dc908b",
+          "sha1": "e9a72ac89c23bbe5fe776f788a9c666a46dada9c",
+          "md5": "b52500fac947f46e7e890494baf3450f"
+        }
+      ]
+    }
+  ]
+}
