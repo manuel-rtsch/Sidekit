@@ -22,12 +22,22 @@ internal class SingleFlight<T : Any>(private val scope: CoroutineScope) {
 
     /** Returns [produce]'s value for [key], joining the call already running for it if any. */
     suspend fun run(key: String, produce: suspend () -> T?): T? {
-        val flight = flights.compute(key) { _, current -> current ?: Flight() }!!
+        // A finished flight may still sit in the map until its job's finally block removes it. A
+        // caller that joined it in that window would await an already-completed result (often the
+        // null left by a cancellation) and never start its own work. Replace it instead.
+        val flight = flights.compute(key) { _, current ->
+            if (current == null || current.result.isCompleted) Flight() else current
+        }!!
         start(key, flight, produce)
         return try {
             flight.result.await()
         } finally {
-            if (flight.release()) flight.job?.cancel()
+            if (flight.release()) {
+                // Free the key before cancelling, so a caller that arrives during the cancellation
+                // cannot retain a flight whose result is already about to complete as null.
+                flights.remove(key, flight)
+                flight.job?.cancel()
+            }
         }
     }
 

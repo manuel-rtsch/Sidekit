@@ -41,6 +41,26 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+
+/**
+ * Waits before retrying a failed load while the row is still composed. A transient network error or
+ * a shared flight that was cancelled when its other rows left would otherwise leave the row with
+ * the placeholder until it scrolls out and back in.
+ */
+private val ARTWORK_RETRY_DELAYS_MS = longArrayOf(500, 2_000)
+
+/**
+ * Runs [load] again after each of [ARTWORK_RETRY_DELAYS_MS] while it returns null, then gives up.
+ * The caller's coroutine supplies the lifetime: a row that leaves composition cancels the delay.
+ */
+internal suspend fun <T : Any> withArtworkRetry(load: suspend () -> T?): T? {
+    for (attempt in 0..ARTWORK_RETRY_DELAYS_MS.size) {
+        load()?.let { return it }
+        if (attempt < ARTWORK_RETRY_DELAYS_MS.size) delay(ARTWORK_RETRY_DELAYS_MS[attempt])
+    }
+    return null
+}
 
 /**
  * Artwork that lives on the network, for remote libraries (Spotify, podcast feeds).
@@ -57,7 +77,9 @@ import kotlinx.coroutines.currentCoroutineContext
  * - decode: bounds first, `inSampleSize` to roughly the drawn size, then [Thumbnails.cropTo] in
  *   RGB_565, so a 104 px tile never holds a full-resolution cover.
  *
- * Failures return null and are not cached, so a later scroll retries.
+ * Failures return null and are not cached, so a later scroll retries. A row that stays composed
+ * retries on its own (see [ARTWORK_RETRY_DELAYS_MS]) instead of keeping the placeholder until it
+ * leaves and returns.
  */
 object RemoteArtwork {
     internal const val MAX_DISK_BYTES = 16L * 1024 * 1024
@@ -417,7 +439,9 @@ fun RemoteArtworkImage(
     }
     if (url != null && image == null && !inspection) {
         LaunchedEffect(url, w, h, headers) {
-            image = RemoteArtwork.load(context, url, w, h, headers)?.asImageBitmap()
+            image = withArtworkRetry {
+                RemoteArtwork.load(context, url, w, h, headers)
+            }?.asImageBitmap()
         }
     }
     Box(modifier.drawBehind { image?.let { drawRemoteArtwork(it) } }) {

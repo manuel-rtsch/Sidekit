@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.13.4 — 2026-11-30
+
+- **Remote artwork retries a failed load instead of staying blank.** `RemoteArtworkImage` made one
+  attempt per url+size and kept the placeholder when that attempt returned null, so a timeout or a
+  shared fetch cancelled by the rows that left could blank a playlist row and its first track for
+  the rest of the screen's lifetime. It now retries twice with a short backoff while the row is
+  still composed; a row that leaves cancels the wait.
+- **A new artwork caller no longer joins a flight that already finished.** `SingleFlight` left a
+  completed flight in the map until its job's `finally` ran, and a caller in that window awaited
+  the old result — often the null from a cancellation — without starting its own fetch. The key is
+  freed before cancellation and a completed flight is never reused.
+
 ## v1.13.3 — 2026-11-30
 
 - **A list keeps the row above the cursor when it scrolls up, not only down.** `SidekitList`'s
