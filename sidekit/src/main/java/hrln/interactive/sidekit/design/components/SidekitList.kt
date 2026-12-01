@@ -20,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -48,6 +49,12 @@ object ListFade {
         return (1f - STEP * slot).coerceIn(MIN_ALPHA, 1f)
     }
 }
+
+/**
+ * Whether a scrolled [SidekitList] fades its first rows into the header. On by default; a host can
+ * turn it off when it wants the list to meet the header at a hard edge.
+ */
+val LocalListHeaderFade = staticCompositionLocalOf { true }
 
 /**
  * Applies [ListFade] to the item at [index] of the list driven by [state], plus the body's
@@ -116,6 +123,7 @@ fun SidekitList(
     val scrolled = remember(state) {
         derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
     }
+    val headerFade = LocalListHeaderFade.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusScroll) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
@@ -125,7 +133,7 @@ fun SidekitList(
                 verticalArrangement = Arrangement.spacedBy(spacing.itemOuterGap),
                 content = content
             )
-            if (scrolled.value) {
+            if (headerFade && scrolled.value) {
                 // The scaffold leaves pageGap between its header and the body. Reach up through it
                 // so the shade starts under the header, then fades the first rows into the canvas.
                 Box(
