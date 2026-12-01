@@ -203,11 +203,13 @@ fun SidekitCanvas(
                             .align(Alignment.TopCenter)
                             .padding(start = SidekitTheme.spacing.pagePadding, end = SidekitTheme.spacing.pagePadding, top = SidekitTheme.spacing.pagePadding)
                     )
-                    // A few pixels of surface below the title: opaque where it meets the header and
-                    // transparent at its lower edge, so a body scrolling under the title dissolves
-                    // into the canvas instead of ending at a hard line. Matching surfaceA1 keeps it
-                    // invisible on an empty background. Screens without a shared title (camera,
-                    // video, a custom header) keep their own top edge.
+                    // A few pixels of surface over the top of the body: opaque at its upper edge,
+                    // where a list item is clipped, and transparent below, so scrolling content
+                    // dissolves into the canvas instead of ending at a hard line. The top includes
+                    // pageGap because SidekitScaffold reserves headerHeight + pageGap before the
+                    // body; without it the shade only covers the empty gap below the title. Matching
+                    // surfaceA1 keeps it invisible on an empty background. Screens without a shared
+                    // title (camera, video, a custom header) keep their own top edge.
                     if (chrome.top?.header != null) {
                         Box(
                             Modifier
@@ -216,7 +218,8 @@ fun SidekitCanvas(
                                 .padding(
                                     start = SidekitTheme.spacing.pagePadding,
                                     end = SidekitTheme.spacing.pagePadding,
-                                    top = SidekitTheme.spacing.pagePadding + SidekitTheme.spacing.headerHeight
+                                    top = SidekitTheme.spacing.pagePadding + SidekitTheme.spacing.headerHeight +
+                                        SidekitTheme.spacing.pageGap
                                 )
                                 .height(HEADER_FADE_HEIGHT)
                                 .background(
