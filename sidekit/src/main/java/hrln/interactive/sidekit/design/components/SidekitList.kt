@@ -1,21 +1,28 @@
 package hrln.interactive.sidekit.design.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -105,16 +112,43 @@ fun SidekitList(
             )
         }
     }
+    // Only after the list leaves the start: a list at rest already has a clean top edge.
+    val scrolled = remember(state) {
+        derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
+    }
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusScroll) {
-        LazyColumn(
-            modifier = modifier.fillMaxSize().onFocusChanged { hasFocus.value = it.hasFocus },
-            state = state,
-            contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(spacing.itemOuterGap),
-            content = content
-        )
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = modifier.fillMaxSize().onFocusChanged { hasFocus.value = it.hasFocus },
+                state = state,
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(spacing.itemOuterGap),
+                content = content
+            )
+            if (scrolled.value) {
+                // The scaffold leaves pageGap between its header and the body. Reach up through it
+                // so the shade starts under the header, then fades the first rows into the canvas.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .offset(y = -spacing.pageGap)
+                        .height(LIST_TOP_FADE_HEIGHT)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    SidekitTheme.colors.surfaceA1,
+                                    SidekitTheme.colors.surfaceA1.copy(alpha = 0f)
+                                )
+                            )
+                        )
+                )
+            }
+        }
     }
 }
+
+/** Height of the shade a scrolled list puts under the header. */
+private val LIST_TOP_FADE_HEIGHT = 40.dp
 
 /**
  * Where D-pad focus scrolls a list to: the focused row is kept in the second slot under the title,

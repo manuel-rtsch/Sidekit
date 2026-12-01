@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
@@ -30,7 +28,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -203,33 +200,6 @@ fun SidekitCanvas(
                             .align(Alignment.TopCenter)
                             .padding(start = SidekitTheme.spacing.pagePadding, end = SidekitTheme.spacing.pagePadding, top = SidekitTheme.spacing.pagePadding)
                     )
-                    // A band of surface below the title: opaque where the title ends and transparent
-                    // at its lower edge, so content passing behind the title dissolves into the
-                    // canvas instead of meeting it at a hard line. It is tall enough to cross the
-                    // pageGap before SidekitScaffold's body; matching surfaceA1 keeps it invisible on
-                    // an empty background. Screens without a shared title (camera, video, a custom
-                    // header) keep their own top edge.
-                    if (chrome.top?.header != null) {
-                        Box(
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .padding(
-                                    start = SidekitTheme.spacing.pagePadding,
-                                    end = SidekitTheme.spacing.pagePadding,
-                                    top = SidekitTheme.spacing.pagePadding + SidekitTheme.spacing.headerHeight
-                                )
-                                .height(HEADER_FADE_HEIGHT)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            SidekitTheme.colors.surfaceA1,
-                                            SidekitTheme.colors.surfaceA1.copy(alpha = 0f)
-                                        )
-                                    )
-                                )
-                        )
-                    }
                     ActionBarHost(
                         state = chrome,
                         modifier = Modifier
@@ -306,6 +276,3 @@ private fun revealFocusOnKeys(): MutableState<Boolean> {
 /** How long the keyboard bar waits after the IME hides, so a focus change between fields does not
  *  flash the screen back for one frame. */
 private const val IME_HIDE_GRACE_MS = 150L
-
-/** Height of the fade under the shared title, deep enough to reach the body's first rows. */
-private val HEADER_FADE_HEIGHT = 32.dp
