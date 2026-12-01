@@ -108,7 +108,16 @@ fun SidekitScaffold(
     LaunchedEffect(entrance) { entrance.play() }
     val rise = BodyEntrance.RISE_DP.dp
 
-    Box(modifier.fillMaxSize().imePadding().focusRequester(contentFocus)) {
+    // While the keyboard bar replaces the screen, the body underneath is invisible. Keep it at
+    // full height instead of squeezing it above the IME: a lazy form then still composes every
+    // field, so the bar's field rail can step through all of them.
+    val textEntryExpanded = LocalTextEntryHost.current?.expanded == true
+    Box(
+        modifier
+            .fillMaxSize()
+            .then(if (textEntryExpanded) Modifier else Modifier.imePadding())
+            .focusRequester(contentFocus)
+    ) {
         Column(
             Modifier
                 .fillMaxSize()

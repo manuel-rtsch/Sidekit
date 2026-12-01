@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +100,11 @@ import hrln.interactive.sidekit.design.theme.SidekitTheme
  * tapping the suggestion rocker with nothing to complete also leaves the field, and holding it
  * leaves while finishing the word.
  *
+ * @param label a short name for the field, shown above the text while the on-screen keyboard's
+ *   focus bar replaces the screen. Null keeps the bar to its placeholder and text.
+ * @param keyboardFocusBar replace the screen with this field's bar while the on-screen keyboard
+ *   is up. Off for a screen that already yields its own way to the keyboard (a search screen that
+ *   keeps its category row), so the two layouts never fight.
  * @param focusOnKeypad make this the screen's main field: typing on the keypad while nothing is
  *   focused starts typing here.
  * @param dictation offer the typing bar's mic. Off for fields that take numbers or a fixed format,
@@ -123,6 +129,8 @@ fun SidekitTextField(
     modifier: Modifier = Modifier,
     textStyle: TextStyle = SidekitTheme.typography.body,
     placeholder: String? = null,
+    label: String? = null,
+    keyboardFocusBar: Boolean = true,
     focusRequester: FocusRequester = remember { FocusRequester() },
     focusOnKeypad: Boolean = false,
     singleLine: Boolean = false,
@@ -169,6 +177,29 @@ fun SidekitTextField(
         null -> if (onDone != null) ImeAction.Done else ImeAction.Default
 
         else -> imeAction
+    }
+    // The field as the keyboard's focus bar sees it. The bar is drawn by the canvas, above the
+    // screen, while the on-screen keyboard is up; this descriptor is what it inherits.
+    val entryHost = LocalTextEntryHost.current?.takeIf { keyboardFocusBar }
+    val entry = remember(state, focusRequester) { TextEntry(state) { focusRequester.requestFocus() } }
+    SideEffect {
+        entry.label = label
+        entry.placeholder = placeholder
+        entry.textStyle = textStyle
+        entry.masked = masked
+        entry.singleLine = singleLine
+        entry.keyboardType = keyboardType
+        entry.autoCorrectEnabled = autoCorrectEnabled
+        entry.imeAction = resolvedImeAction
+        entry.onDone = onDone
+        entry.onNext = onNext
+    }
+    DisposableEffect(entry, entryHost) {
+        entryHost?.register(entry)
+        onDispose {
+            entryHost?.deactivate(entry)
+            entryHost?.unregister(entry)
+        }
     }
     // What the action key does: Next hands typing on (the caller moves the caret, the keyboard stays
     // up), everything else wraps the field up.
@@ -284,6 +315,13 @@ fun SidekitTextField(
             if (awaitingFocus && !f.isFocused) return@onFocusChanged
             awaitingFocus = false
             focused = f.isFocused
+            if (f.isFocused) {
+                entryHost?.activate(entry)
+            } else {
+                // The keyboard's focus bar takes focus from the field while it is up; that is the
+                // bar editing the same state, not the user leaving it.
+                entryHost?.deactivate(entry)
+            }
             if (keypad == null || session == null) return@onFocusChanged
             if (f.isFocused) {
                 keypad.session = session
@@ -423,6 +461,8 @@ fun SidekitTextField(
     modifier: Modifier = Modifier,
     textStyle: TextStyle = SidekitTheme.typography.body,
     placeholder: String? = null,
+    label: String? = null,
+    keyboardFocusBar: Boolean = true,
     focusRequester: FocusRequester = remember { FocusRequester() },
     focusOnKeypad: Boolean = false,
     singleLine: Boolean = false,
@@ -449,6 +489,8 @@ fun SidekitTextField(
         modifier = modifier,
         textStyle = textStyle,
         placeholder = placeholder,
+        label = label,
+        keyboardFocusBar = keyboardFocusBar,
         focusRequester = focusRequester,
         focusOnKeypad = focusOnKeypad,
         singleLine = singleLine,

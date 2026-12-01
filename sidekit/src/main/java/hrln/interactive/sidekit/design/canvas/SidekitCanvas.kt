@@ -5,19 +5,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -29,17 +34,24 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import hrln.interactive.sidekit.design.action.ActionBarHost
+import hrln.interactive.sidekit.design.action.ActionTone
 import hrln.interactive.sidekit.design.action.ChromeState
 import hrln.interactive.sidekit.design.action.HeaderHost
 import hrln.interactive.sidekit.design.action.LocalChrome
 import hrln.interactive.sidekit.design.action.LocalHeaderOptionsInset
 import hrln.interactive.sidekit.design.action.headerOptionsInset
+import hrln.interactive.sidekit.design.components.LocalImeVisible
+import hrln.interactive.sidekit.design.components.LocalTextEntryHost
+import hrln.interactive.sidekit.design.components.TextEntryHostState
+import hrln.interactive.sidekit.design.components.TextEntryOverlay
 import hrln.interactive.sidekit.design.input.Keypad
 import hrln.interactive.sidekit.design.input.LocalKeypad
 import hrln.interactive.sidekit.design.theme.SidekitTheme
+import kotlinx.coroutines.delay
 
 /**
  * The shared canvas every Sidekit screen is designed on: 480 wide and at least 640 tall. The width
@@ -84,6 +96,7 @@ object SidephoneCanvas {
  * Overdraw: the activity drops its window background, so the canvas is the only full-screen
  * fill. The dark side bars are only painted when the window is wider than the design.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SidekitCanvas(
     modifier: Modifier = Modifier,
@@ -118,6 +131,27 @@ fun SidekitCanvas(
                 chrome.registerCanvasContentFocus(canvasFocus)
                 onDispose { chrome.unregisterCanvasContentFocus(canvasFocus) }
             }
+            // The field the on-screen keyboard is typing into. While the IME is up the canvas
+            // gives the screen to one bar at the top, so a form is not squeezed into what the
+            // keyboard leaves. The screen stays composed underneath (its state must survive) but
+            // paints nothing and is invisible to accessibility.
+            val textEntry = remember { TextEntryHostState() }
+            val imeVisible = LocalImeVisible.current ?: WindowInsets.isImeVisible
+            LaunchedEffect(textEntry.active, imeVisible) {
+                if (textEntry.active != null && imeVisible) {
+                    textEntry.expand()
+                } else {
+                    if (textEntry.expanded) {
+                        // The IME can blink while focus moves between two fields; a short grace
+                        // keeps the screen from flashing back for that one frame.
+                        delay(IME_HIDE_GRACE_MS)
+                        textEntry.collapse()
+                    }
+                    // A finished bar may be put away while the keyboard is still closing; the
+                    // next focus is allowed to open it again once the IME is actually down.
+                    if (!imeVisible) textEntry.clearDismissed()
+                }
+            }
             Box(
                 modifier = Modifier
                     // Design width, full height: the width is exactly 480 on any panel at least
@@ -137,25 +171,55 @@ fun SidekitCanvas(
                     .clipToBounds()
                     .background(SidekitTheme.colors.surfaceA1)
             ) {
-                CompositionLocalProvider(LocalHeaderOptionsInset provides optionsInset) {
-                    Box(Modifier.fillMaxSize().focusRequester(canvasFocus)) { content() }
+                CompositionLocalProvider(
+                    LocalHeaderOptionsInset provides optionsInset,
+                    LocalTextEntryHost provides textEntry
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(canvasFocus)
+                            .then(
+                                if (textEntry.expanded) {
+                                    Modifier.alpha(0f).clearAndSetSemantics {}
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
+                        content()
+                    }
                 }
                 // Back closes the options bar before it goes back a screen.
                 BackHandler(enabled = chrome.optionsOpen) { chrome.closeOptions() }
-                HeaderHost(
-                    state = chrome,
-                    touchMode = touchMode.value,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(start = SidekitTheme.spacing.pagePadding, end = SidekitTheme.spacing.pagePadding, top = SidekitTheme.spacing.pagePadding)
-                )
-                ActionBarHost(
-                    state = chrome,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .imePadding()
-                        .padding(SidekitTheme.spacing.pagePadding)
-                )
+                if (!textEntry.expanded) {
+                    HeaderHost(
+                        state = chrome,
+                        touchMode = touchMode.value,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(start = SidekitTheme.spacing.pagePadding, end = SidekitTheme.spacing.pagePadding, top = SidekitTheme.spacing.pagePadding)
+                    )
+                    ActionBarHost(
+                        state = chrome,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .imePadding()
+                            .padding(SidekitTheme.spacing.pagePadding)
+                    )
+                }
+                // The rail's main button is the screen's own main action: Sign in, Save, Create.
+                // The action bar is hidden with the rest of the screen, so the form still needs
+                // this one deliberate way out. Options (or a notice) temporarily own the bar; fall
+                // back to the field's Done rather than running one of those.
+                val primary = if (chrome.optionsOpen) {
+                    null
+                } else {
+                    chrome.bar.actions().lastOrNull {
+                        it.label != null && (it.tone == ActionTone.Primary || it.tone == ActionTone.Secondary)
+                    }
+                }
+                TextEntryOverlay(textEntry, primary, Modifier.align(Alignment.TopStart))
             }
         }
     }
@@ -208,3 +272,7 @@ private fun revealFocusOnKeys(): MutableState<Boolean> {
     }
     return hasFocus
 }
+
+/** How long the keyboard bar waits after the IME hides, so a focus change between fields does not
+ *  flash the screen back for one frame. */
+private const val IME_HIDE_GRACE_MS = 150L
