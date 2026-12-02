@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.13.6 — 2026-12-02
+
+- **The on-screen keyboard gets one focused bar.** While the IME is up, the canvas hides the
+  screen's title, body and action bar and draws a single text bar carrying the focused field's
+  label, placeholder, style and mask. The bar edits the same `TextFieldState`, so typing, Next and
+  Done behave as they did in the field, and a compact rail under it steps through the form's fields
+  and exposes the screen's own main action. The hidden body keeps its full height instead of being
+  squeezed above the IME, so a lazy form composes every field the rail can reach. `SidekitTextField`
+  gains a `label` and a `keyboardFocusBar` opt-out, so a screen that owns its keyboard layout
+  (Sidetrack's search) can decline the bar.
+- **Scrolling content fades under the shared title.** A list's first rows now fade out along the
+  body's top edge, deepening as they pass under the header, and only a scrolled list fades: the
+  fade no longer sits at rest over a page that has not moved. `LocalListHeaderFade` lets a host
+  turn the fade off and meet the header at a hard edge.
+- **An app opened as Original can hide the Sidekit pill.** The pill floats bottom-right over the
+  app's own controls, and over Spotify's player bar it covered them outright. The app's hub now
+  has a Sidekit button On/Off row while it opens as Original: with it off nothing is drawn over the
+  app, and Open as brings the projection back. The choice is saved per app, and existing entries
+  keep the button. Fixes #62.
+
 ## v1.13.5 — 2026-11-30
 
 - **A host can translate the keys of a keypad Sidekit does not model.** `SidekitActivity` grew
