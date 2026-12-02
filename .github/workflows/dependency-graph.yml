@@ -21,4 +21,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/android-setup
       # Populates GitHub's dependency graph, which the PR dependency-review job reads.
+      # Failing loudly is the point: a fork starts with the graph disabled, and a tolerant step
+      # would pass while nothing was submitted, leaving the PR dependency-review job reading an
+      # empty graph. The fix is the repository setting — Settings > Code security > Dependency
+      # graph — not a green check here.
       - uses: gradle/actions/dependency-submission@v4
+        continue-on-error: false
