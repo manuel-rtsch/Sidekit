@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -137,6 +138,9 @@ fun SidekitCanvas(
             // paints nothing and is invisible to accessibility.
             val textEntry = remember { TextEntryHostState() }
             val imeVisible = LocalImeVisible.current ?: WindowInsets.isImeVisible
+            // While the on-screen keyboard is up its keys are the input: the keypad leaves them to
+            // the focused field one character at a time instead of typing them through T9.
+            SideEffect { keypad?.onScreenKeyboard = imeVisible }
             LaunchedEffect(textEntry.active, imeVisible) {
                 if (textEntry.active != null && imeVisible) {
                     textEntry.expand()

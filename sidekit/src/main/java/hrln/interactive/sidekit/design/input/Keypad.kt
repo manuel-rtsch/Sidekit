@@ -95,6 +95,19 @@ class Keypad internal constructor(
      */
     val textFocused: Boolean get() = session != null
 
+    /**
+     * True while the on-screen keyboard is showing. Tapping a field with the pointer opens it even
+     * on a keypad that types, and then the keys belong to the touch keyboard: they go into the
+     * field one character at a time, as sent, instead of through T9. The keypad also leaves focus
+     * and navigation alone, so a press can neither take focus from the keyboard's bar nor start
+     * typing on its own.
+     *
+     * Set by the canvas from the IME's visibility; while it is up [dispatch], [translateForUi] and
+     * [holdAction] all stand down.
+     */
+    var onScreenKeyboard: Boolean by mutableStateOf(false)
+        internal set
+
     @Volatile private var words: T9Words = T9Words.Empty
     private var wordsJob: Job? = null
     private val userWords = T9UserWords()
@@ -153,7 +166,9 @@ class Keypad internal constructor(
      */
     fun translateForUi(raw: KeyEvent): KeyEvent? {
         var event = mapper.translate(raw) ?: return null
-        if (mapper.customModule == null && !textFocused) {
+        // The touch keyboard is the input while it is up: a key is a character, not a navigation
+        // default, whichever module sent it (the mini QWERTY's T / D / B / J cross above all).
+        if (mapper.customModule == null && !textFocused && !onScreenKeyboard) {
             NavControls.applyDefault(detected, event.keyCode)
                 ?.takeUnless { fallbacks.isNotEmpty() && isTypingKey(event.keyCode) }
                 ?.let { event = event.withCode(it) }
@@ -164,10 +179,14 @@ class Keypad internal constructor(
     /**
      * Activity-level hook (`dispatchKeyEvent`). Detects the T9 module and, when no field is focused,
      * sends typing keys to the screen's main field so typing starts without touching the screen.
+     *
+     * While the on-screen keyboard is up it is the input instead: every key is left to the platform,
+     * which hands it to the focused field as the character printed on it. T9 must not translate it
+     * (`1` is `1`, not `.`), and a press must not focus the field behind the keyboard's bar.
      */
     fun dispatch(event: KeyEvent): Boolean {
         observe(event)
-        if (!typing) return false
+        if (!typing || onScreenKeyboard) return false
         session?.let { return it.onKeyEvent(event) }
         val target = fallbacks.lastOrNull()
         if (target != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && isTypingKey(event.keyCode)) {
@@ -242,7 +261,7 @@ class Keypad internal constructor(
      * keyboard or a headset) is not the keypad.
      */
     fun holdAction(code: Int, source: KeyEvent): Int? {
-        if (mapper.customModule != null || textFocused) return null
+        if (mapper.customModule != null || textFocused || onScreenKeyboard) return null
         if (!KeypadDetector.isKeypadEvent(source.device?.name, source.deviceId)) return null
         return NavControls.holdFor[module]?.get(code)
     }

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,8 +18,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import hrln.interactive.sidekit.design.action.SideAction
 import hrln.interactive.sidekit.design.canvas.SidekitCanvas
+import hrln.interactive.sidekit.design.input.Keypad
+import hrln.interactive.sidekit.design.input.KeypadModule
+import hrln.interactive.sidekit.design.input.T9Words
 import hrln.interactive.sidekit.design.theme.SidekitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,6 +129,43 @@ class TextEntryFocusTest {
         compose.waitForIdle()
         assertEquals(1, saves)
         compose.onNodeWithTag(TEXT_ENTRY_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a keypad digit stays in the bar instead of taking the field behind it`() {
+        val state = TextFieldState()
+        lateinit var keypad: Keypad
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            keypad = remember { Keypad.forTesting(scope, T9Words.parse("hello"), KeypadModule.T9) }
+            CompositionLocalProvider(LocalImeVisible provides true) {
+                SidekitCanvas(keypad = keypad) {
+                    SidekitTheme {
+                        SidekitScaffold(title = "Sign in") {
+                            SidekitTextField(
+                                state,
+                                label = "Server",
+                                autoFocus = true,
+                                singleLine = true,
+                                // The form's main field: without the touch keyboard its keys would
+                                // start typing there, taking focus from the bar.
+                                focusOnKeypad = true
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val event = android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_1, 0)
+        compose.runOnIdle {
+            // T9 would type "." for 1 and focus the field behind the bar; the touch keyboard owns
+            // the key, so it is left to the platform and nothing is typed by the keypad.
+            assertFalse(keypad.dispatch(event))
+            assertEquals("", state.text.toString())
+        }
+        compose.onNodeWithTag(TEXT_ENTRY_TAG).assertExists()
+        compose.onNodeWithTag(TEXT_ENTRY_FIELD_TAG).assertIsFocused()
     }
 
     @Test

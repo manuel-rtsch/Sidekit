@@ -366,9 +366,10 @@ fun SidekitTextField(
             }
         }
         // Before the IME: on the Sidephone the virtual keyboard stays connected even when hidden,
-        // and must not see keypad presses while T9 is typing.
+        // and must not see keypad presses while T9 is typing. While the on-screen keyboard is up it
+        // is the input and every key is the field's own character, so T9 stays out of the way.
         .onInterceptKeyBeforeSoftKeyboard { event ->
-            if (keypad == null || session == null) return@onInterceptKeyBeforeSoftKeyboard false
+            if (keypad == null || session == null || imeVisible) return@onInterceptKeyBeforeSoftKeyboard false
             val native = keypad.translate(event.nativeKeyEvent) ?: return@onInterceptKeyBeforeSoftKeyboard true
             keypad.observe(native)
             if (!keypad.typing) return@onInterceptKeyBeforeSoftKeyboard false
