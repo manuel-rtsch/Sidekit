@@ -101,6 +101,12 @@ fun SidekitList(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
+    /**
+     * Whether focus scrolls the row into [FocusBand] here. A host that wants to sequence the
+     * scroll (close the old row's gutter first, then glide) passes false and drives the list
+     * itself; the queue is the only list that does.
+     */
+    focusScroll: Boolean = true,
     content: LazyListScope.() -> Unit
 ) {
     // Rows stagger their own entrance (see listFade), so the body shouldn't also fade as a block.
@@ -110,13 +116,17 @@ fun SidekitList(
     // While focus is in the action bar the list must not chase it: the bar is drawn over the
     // bottom of the list, and scrolling for it leaves Up with no stable row to return to.
     val hasFocus = remember { mutableStateOf(false) }
-    val focusScroll = remember(contentPadding, density, spacing, hasFocus) {
-        with(density) {
-            FocusBand(
-                top = contentPadding.calculateTopPadding().toPx(),
-                rowGap = spacing.itemOuterGap.toPx(),
-                hasFocus = { hasFocus.value }
-            )
+    val focusSpec = remember(contentPadding, density, spacing, hasFocus, focusScroll) {
+        if (!focusScroll) {
+            NoFocusScroll
+        } else {
+            with(density) {
+                FocusBand(
+                    top = contentPadding.calculateTopPadding().toPx(),
+                    rowGap = spacing.itemOuterGap.toPx(),
+                    hasFocus = { hasFocus.value }
+                )
+            }
         }
     }
     // Only after the list leaves the start: a list at rest already has a clean top edge.
@@ -124,7 +134,7 @@ fun SidekitList(
         derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
     }
     val headerFade = LocalListHeaderFade.current
-    CompositionLocalProvider(LocalBringIntoViewSpec provides focusScroll) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides focusSpec) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = modifier.fillMaxSize().onFocusChanged { hasFocus.value = it.hasFocus },
@@ -157,6 +167,11 @@ fun SidekitList(
 
 /** Height of the shade a scrolled list puts under the header. */
 private val LIST_TOP_FADE_HEIGHT = 40.dp
+
+/** Satisfies every bring-into-view request without moving the list. */
+private object NoFocusScroll : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
+}
 
 /**
  * Where D-pad focus scrolls a list to: the focused row is kept in the second slot under the title,
