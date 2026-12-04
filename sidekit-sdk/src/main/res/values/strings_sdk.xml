@@ -42,7 +42,7 @@
     <string name="sk_sdk_guide_cycle_letters">Tap repeatedly to cycle this key’s letters.</string>
     <string name="sk_sdk_guide_type_digit">Type %1$d.</string>
     <string name="sk_sdk_guide_punctuation">Tap repeatedly for punctuation.</string>
-    <string name="sk_sdk_guide_cycle_symbols">Tap repeatedly to cycle symbols.</string>
+    <string name="sk_sdk_guide_cycle_symbols">Tap repeatedly to cycle symbols. The bar shows this field’s set.</string>
     <string name="sk_sdk_guide_space_in_letters">Insert a space in letter mode.</string>
     <string name="sk_sdk_guide_change_case">Change letter case.</string>
     <string name="sk_sdk_guide_letters_numbers">Switch letters and numbers.</string>

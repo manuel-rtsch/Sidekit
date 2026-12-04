@@ -41,7 +41,7 @@
     <string name="sk_sdk_guide_cycle_letters">Mehrmals tippen, um durch die Buchstaben zu wechseln.</string>
     <string name="sk_sdk_guide_type_digit">%1$d eingeben.</string>
     <string name="sk_sdk_guide_punctuation">Mehrmals tippen für Satzzeichen.</string>
-    <string name="sk_sdk_guide_cycle_symbols">Mehrmals tippen, um durch Symbole zu wechseln.</string>
+    <string name="sk_sdk_guide_cycle_symbols">Mehrmals tippen, um durch Symbole zu wechseln. Die Leiste zeigt die Symbole dieses Feldes.</string>
     <string name="sk_sdk_guide_space_in_letters">Im Buchstabenmodus ein Leerzeichen einfügen.</string>
     <string name="sk_sdk_guide_change_case">Groß-/Kleinschreibung wechseln.</string>
     <string name="sk_sdk_guide_letters_numbers">Zwischen Buchstaben und Zahlen wechseln.</string>

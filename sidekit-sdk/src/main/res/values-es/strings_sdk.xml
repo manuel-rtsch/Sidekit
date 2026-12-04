@@ -41,7 +41,7 @@
     <string name="sk_sdk_guide_cycle_letters">Toca varias veces para recorrer las letras de esta tecla.</string>
     <string name="sk_sdk_guide_type_digit">Escribir %1$d.</string>
     <string name="sk_sdk_guide_punctuation">Toca varias veces para la puntuación.</string>
-    <string name="sk_sdk_guide_cycle_symbols">Toca varias veces para recorrer los símbolos.</string>
+    <string name="sk_sdk_guide_cycle_symbols">Toca varias veces para recorrer los símbolos. La barra muestra los de este campo.</string>
     <string name="sk_sdk_guide_space_in_letters">Insertar un espacio en modo letras.</string>
     <string name="sk_sdk_guide_change_case">Cambiar mayúsculas y minúsculas.</string>
     <string name="sk_sdk_guide_letters_numbers">Cambiar entre letras y números.</string>

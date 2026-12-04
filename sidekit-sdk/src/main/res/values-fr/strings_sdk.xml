@@ -41,7 +41,7 @@
     <string name="sk_sdk_guide_cycle_letters">Touchez plusieurs fois pour parcourir les lettres de cette touche.</string>
     <string name="sk_sdk_guide_type_digit">Saisir %1$d.</string>
     <string name="sk_sdk_guide_punctuation">Touchez plusieurs fois pour la ponctuation.</string>
-    <string name="sk_sdk_guide_cycle_symbols">Touchez plusieurs fois pour parcourir les symboles.</string>
+    <string name="sk_sdk_guide_cycle_symbols">Touchez plusieurs fois pour parcourir les symboles. La barre montre ceux de ce champ.</string>
     <string name="sk_sdk_guide_space_in_letters">Insérer une espace en mode lettres.</string>
     <string name="sk_sdk_guide_change_case">Changer la casse.</string>
     <string name="sk_sdk_guide_letters_numbers">Basculer entre lettres et chiffres.</string>
