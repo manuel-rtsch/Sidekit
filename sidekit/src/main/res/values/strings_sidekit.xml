@@ -96,6 +96,8 @@
     <string name="sk_sidekit_input_mode">Input mode %1$s</string>
     <!-- Spoken; %1$s is the suggested word. -->
     <string name="sk_sidekit_suggestion">Suggestion %1$s</string>
+    <!-- Spoken while a symbol is cycling; %1$s is the symbol itself (":", "/"). -->
+    <string name="sk_sidekit_symbol">Symbol %1$s</string>
     <string name="sk_sidekit_dictate">Dictate</string>
     <string name="sk_sidekit_dictate_stop">Stop dictating</string>
     <string name="sk_sidekit_done">Done</string>

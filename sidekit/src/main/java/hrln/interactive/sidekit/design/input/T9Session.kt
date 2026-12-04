@@ -37,6 +37,10 @@ internal class TextFieldT9Buffer(private val state: TextFieldState) : T9Buffer {
  * [onEscape] is called when the keypad has no other way out of the field: the mini QWERTY's
  * suggestion rocker, held down. The field decides where focus goes; the session only settles the
  * word first.
+ *
+ * [symbols] is the field's symbol ring ([SymbolSet]): what a tap of `*` / SYM steps through. The
+ * field owns the choice, because only it knows whether it holds a search term or a server
+ * address; the session only types from whatever ring it was given.
  */
 internal class T9Session(
     private val keypad: Keypad,
@@ -44,7 +48,9 @@ internal class T9Session(
     private val scope: CoroutineScope,
     private val onEscape: () -> Unit = {},
     /** A key that types (not navigation or the suggestion rocker) is about to reach the buffer. */
-    private val onTyping: () -> Unit = {}
+    private val onTyping: () -> Unit = {},
+    /** The field's symbol ring; a field resets it when its keyboard type is applied. */
+    var symbols: String = T9Engine.SYMBOLS
 ) {
     private val engine get() = keypad.engine
     private var downKey: T9Key? = null
@@ -59,6 +65,15 @@ internal class T9Session(
         val down = event.action == KeyEvent.ACTION_DOWN
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                // A symbol still cycling is the nearest choice on screen: left / right step the
+                // ring the strip is showing, so a symbol can be chosen without counting taps.
+                if (engine.symbolRing != null) {
+                    if (down) {
+                        engine.moveSymbol(if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, buffer, event.eventTime)
+                        scheduleTick()
+                    }
+                    return true
+                }
                 // While a word has suggestions, left / right pick among them (no touch needed).
                 if (engine.composing) {
                     if (down) engine.moveSelection(if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
@@ -86,7 +101,7 @@ internal class T9Session(
         val now = event.eventTime
         if (key == T9Key.Delete || key == T9Key.Enter) {
             if (event.action == KeyEvent.ACTION_DOWN && (key == T9Key.Delete || event.repeatCount == 0)) {
-                engine.key(key, buffer, now)
+                engine.key(key, buffer, now, symbols = symbols)
             }
             return true
         }
@@ -96,12 +111,12 @@ internal class T9Session(
                 longFired = false
             } else if (downKey == key && !longFired && event.eventTime - event.downTime >= keypad.longPressMs) {
                 longFired = true
-                engine.key(key, buffer, now, long = true)
+                engine.key(key, buffer, now, long = true, symbols = symbols)
             }
 
             KeyEvent.ACTION_UP -> {
                 if (downKey == key && !longFired) {
-                    engine.key(key, buffer, now)
+                    engine.key(key, buffer, now, symbols = symbols)
                     scheduleTick()
                 }
                 downKey = null
@@ -118,6 +133,13 @@ internal class T9Session(
     fun handleOk(event: KeyEvent): Boolean {
         if (!isOk(event.keyCode)) return false
         val down = event.action == KeyEvent.ACTION_DOWN
+        if (down && event.repeatCount == 0 && engine.symbolRing != null) {
+            // OK takes the symbol the ring is on: the same "take what is highlighted" rule as a
+            // suggestion, so a ring that scrolled with * or the D-pad commits in one press.
+            acceptedOk = true
+            engine.pickSymbol(engine.symbolRingIndex, buffer)
+            return true
+        }
         if (down && event.repeatCount == 0 && engine.composing) {
             acceptedOk = engine.acceptSelected(buffer)
             return acceptedOk
@@ -147,7 +169,7 @@ internal class T9Session(
             } else if (downCode == code && !longFired && now - event.downTime >= keypad.longPressMs) {
                 longFired = true
                 when (code) {
-                    QwertyLayout.CASE -> engine.key(T9Key.Pound, buffer, now, long = true)
+                    QwertyLayout.CASE -> engine.key(T9Key.Pound, buffer, now, long = true, symbols = symbols)
                     else -> QwertyLayout.printed[code]?.let { engine.type(it, buffer) }
                 }
             }
@@ -157,7 +179,7 @@ internal class T9Session(
                     when (code) {
                         QwertyLayout.CASE -> engine.key(T9Key.Pound, buffer, now)
 
-                        QwertyLayout.SYM -> engine.tap(SYM_ID, QwertyLayout.SYMBOLS, buffer, now)
+                        QwertyLayout.SYM -> engine.tap(SYM_ID, symbols, buffer, now)
 
                         KeyEvent.KEYCODE_SPACE -> engine.type(if (engine.mode == T9Mode.Numeric) "0" else " ", buffer)
 
@@ -208,6 +230,9 @@ internal class T9Session(
     }
 
     fun pick(index: Int) = engine.pick(index, buffer)
+
+    /** Takes ring entry [index] from the typing strip and settles the symbol. */
+    fun pickSymbol(index: Int) = engine.pickSymbol(index, buffer)
 
     fun finish() {
         tickJob?.cancel()

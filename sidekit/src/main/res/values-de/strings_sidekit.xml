@@ -91,6 +91,7 @@
     <!-- Keypad typing bar. -->
     <string name="sk_sidekit_input_mode">Eingabemodus %1$s</string>
     <string name="sk_sidekit_suggestion">Vorschlag %1$s</string>
+    <string name="sk_sidekit_symbol">Symbol %1$s</string>
     <string name="sk_sidekit_dictate">Diktieren</string>
     <string name="sk_sidekit_dictate_stop">Diktieren beenden</string>
     <string name="sk_sidekit_done">Fertig</string>

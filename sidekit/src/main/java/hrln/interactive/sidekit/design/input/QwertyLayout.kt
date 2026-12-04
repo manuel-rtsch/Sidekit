@@ -32,8 +32,12 @@ internal object QwertyLayout {
         KeyEvent.KEYCODE_M to "9", KeyEvent.KEYCODE_SPACE to "0",
     )
 
-    /** SYM steps through these (the key has no letters, and the layout no other punctuation key). */
-    const val SYMBOLS = "*+'\"-=/:;()&#%\$"
+    /**
+     * SYM steps through these (the key has no letters, and the layout no other punctuation key).
+     * `_` is here because a server address needs it and no module carried it before.
+     */
+    const val SYMBOLS = "*+'\"-=/:;()&#%\$_"
+
 
     const val SUGGEST = KeyEvent.KEYCODE_CTRL_LEFT
     const val SYM = KeyEvent.KEYCODE_ALT_LEFT

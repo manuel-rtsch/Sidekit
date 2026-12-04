@@ -6,9 +6,45 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardType
 
 /** How keypad keys become text. Long-press `#` switches between them. */
 enum class T9Mode { MultiTap, Numeric }
+
+/**
+ * The symbol ring `*` and the mini QWERTY's SYM cycle, chosen by what the focused field holds.
+ *
+ * A server address leads with `:` and `/` because those two are what make it an address at all.
+ * `:` was in no T9 ring and `_` in no ring on either module, so a port or an underscore could not
+ * be typed on the keypad at all, and on the mini QWERTY `:` was the eighth entry. Everything else
+ * keeps the ring it always had, so a search box or a password is not made slower for a URL's sake.
+ * The ring is what the typing strip shows while a symbol is still cycling, so a field's own set is
+ * also how the user finds out what it holds.
+ */
+enum class SymbolSet {
+    Text, Uri, Email;
+
+    /**
+     * The characters a repeat press of `*` / SYM steps through, in order. [qwerty] keeps that
+     * module's own punctuation only when the field asks for nothing special: the two modules print
+     * different legends, and a QWERTY's `'`, `"` and `;` would otherwise disappear from plain text.
+     * A field with a reason of its own (an address, a mail) leads with what it needs on both.
+     */
+    fun ring(qwerty: Boolean): String = when (this) {
+        Text -> if (qwerty) QwertyLayout.SYMBOLS else T9Engine.SYMBOLS
+        Uri -> ":/._-@?=&%#"
+        Email -> "@._-+"
+    }
+
+    companion object {
+        /** The set a field of [type] types symbols from. */
+        fun of(type: KeyboardType): SymbolSet = when (type) {
+            KeyboardType.Uri -> Uri
+            KeyboardType.Email -> Email
+            else -> Text
+        }
+    }
+}
 
 /** Letter case. `#` cycles it. */
 enum class T9Case { Sentence, Upper, Lower }
@@ -71,6 +107,19 @@ class T9Engine(
     /** True while a word is being typed and there are suggestions for it. */
     val composing: Boolean get() = candidates.isNotEmpty()
 
+    /**
+     * The pure-symbol ring the open multi-tap is stepping through (`*` and the mini QWERTY's SYM),
+     * or null while a letter or digit is cycling. It lasts as long as the pending tap, so the
+     * typing strip can show the field's symbols while a press is still deciding, then go back to
+     * the mode button on its own when the tap settles.
+     */
+    var symbolRing: String? by mutableStateOf(null)
+        private set
+
+    /** The ring entry currently in the text, the one OK would take. */
+    var symbolRingIndex: Int by mutableIntStateOf(0)
+        private set
+
     /** The partial word the suggestions complete, as typed. */
     private var prefix = ""
     private var prefixStart = -1
@@ -91,8 +140,17 @@ class T9Engine(
             }
         }
 
-    /** Handles one phone-keypad key. [long] is a long press. Returns false if the key isn't for typing. */
-    fun key(key: T9Key, buf: T9Buffer, now: Long, long: Boolean = false): Boolean {
+    /**
+     * Handles one phone-keypad key. [long] is a long press, [symbols] the field's symbol ring.
+     * Returns false if the key isn't for typing.
+     */
+    fun key(
+        key: T9Key,
+        buf: T9Buffer,
+        now: Long,
+        long: Boolean = false,
+        symbols: String = SYMBOLS
+    ): Boolean {
         dropIfMoved(buf)
         when {
             key == T9Key.Pound && long -> toggleNumeric(buf)
@@ -104,7 +162,7 @@ class T9Engine(
                 finishTap()
                 insert(buf, if (key == T9Key.Star) "*" else key.digit.toString())
             }
-            key == T9Key.Star -> tap(STAR_ID, SYMBOLS, buf, now)
+            key == T9Key.Star -> tap(STAR_ID, symbols, buf, now)
             else -> tap(key.digit, MULTI_TAP[key.digit], buf, now)
         }
         return true
@@ -120,6 +178,7 @@ class T9Engine(
         // A key with one letter (the QWERTY's L, M) types it again each press, so "ll" just works.
         if (letters.length > 1 && tapPos >= 0 && tapKey == id && now - tapAt < TAP_MS) {
             tapIndex = (tapIndex + 1) % letters.length
+            symbolRingIndex = tapIndex
             val c = caseChar(letters[tapIndex], buf.text, tapPos).toString()
             buf.replace(tapPos, tapPos + 1, c, tapPos + 1, tapPos + 1)
         } else {
@@ -138,10 +197,43 @@ class T9Engine(
             tapPos = s
             tapIndex = 0
             tapKey = id
+            // Letters and digits keep the bar for suggestions and the mode button; a ring of pure
+            // symbols has nothing else to say, so the bar shows the choices instead.
+            symbolRing = letters.takeIf { it.isNotEmpty() && it.none { c -> c.isLetterOrDigit() } }
+            symbolRingIndex = 0
         }
         tapAt = now
         highlight = TextRange(tapPos, tapPos + 1)
         suggest(buf)
+    }
+
+    /**
+     * Takes ring entry [index] as the pending symbol and settles the tap, so the field carries on
+     * from the character the user chose rather than from where the ring happened to be.
+     */
+    fun pickSymbol(index: Int, buf: T9Buffer) {
+        dropIfMoved(buf)
+        val ring = symbolRing ?: return
+        if (index !in ring.indices || tapPos < 0) return
+        buf.replace(tapPos, tapPos + 1, ring[index].toString(), tapPos + 1, tapPos + 1)
+        finishTap()
+        suggest(buf)
+    }
+
+    /**
+     * Steps the open symbol ring by [delta], typing the character it lands on (D-pad left / right
+     * while the ring is showing). Returns false when no symbol is cycling.
+     */
+    fun moveSymbol(delta: Int, buf: T9Buffer, now: Long): Boolean {
+        dropIfMoved(buf)
+        val ring = symbolRing ?: return false
+        if (tapPos < 0) return false
+        tapIndex = Math.floorMod(tapIndex + delta, ring.length)
+        symbolRingIndex = tapIndex
+        buf.replace(tapPos, tapPos + 1, ring[tapIndex].toString(), tapPos + 1, tapPos + 1)
+        tapAt = now
+        highlight = TextRange(tapPos, tapPos + 1)
+        return true
     }
 
     /** Types [s] as-is (a key with a single character, or a long-pressed digit). */
@@ -235,6 +327,8 @@ class T9Engine(
         tapPos = -1
         tapKey = -1
         highlight = null
+        symbolRing = null
+        symbolRingIndex = 0
     }
 
     private fun toggleNumeric(buf: T9Buffer) {
@@ -370,8 +464,8 @@ class T9Engine(
         private const val COMMON_RANK = 3000
         private const val STAR_ID = 100
         private const val ATTACHING = ".,?!:;"
-        val MULTI_TAP = arrayOf(" 0", ".,?!'-1", "abc2", "def3", "ghi4", "jkl5", "mno6", "pqrs7", "tuv8", "wxyz9")
-        const val SYMBOLS = "*+-=/@#&%\$()"
+        val MULTI_TAP = arrayOf(" 0", ".,?!:;'-1", "abc2", "def3", "ghi4", "jkl5", "mno6", "pqrs7", "tuv8", "wxyz9")
+        const val SYMBOLS = "*+-=/@#&%\$()_"
 
         /**
          * The word list has no apostrophes; these are suggested with theirs. Spellings that are

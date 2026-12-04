@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,5 +72,41 @@ class T9SessionTest {
         val session = T9Session(keypad, SessionBuffer(), scope, onEscape = { escapes++ })
         assertFalse(session.onKeyEvent(down(QwertyLayout.SUGGEST, 1_000)))
         assertEquals(0, escapes)
+    }
+
+    @Test
+    fun `a star tap types from the field's ring and the d-pad steps it`() {
+        val keypad = Keypad.forTesting(scope, words, KeypadModule.T9)
+        val buffer = SessionBuffer()
+        val session = T9Session(keypad, buffer, scope, symbols = SymbolSet.Uri.ring(qwerty = false))
+
+        session.onKeyEvent(down(KeyEvent.KEYCODE_STAR, 1_000))
+        assertTrue(session.onKeyEvent(up(KeyEvent.KEYCODE_STAR, 1_000)))
+        assertEquals(":", buffer.value)
+        assertEquals(SymbolSet.Uri.ring(qwerty = false), keypad.engine.symbolRing)
+
+        // Right steps the ring in place, so a symbol is one move away instead of one tap-count.
+        assertTrue(session.onKeyEvent(down(KeyEvent.KEYCODE_DPAD_RIGHT, 1_100)))
+        assertEquals("/", buffer.value)
+
+        // OK takes what the ring shows and settles it; the word can carry on.
+        assertTrue(session.onKeyEvent(down(KeyEvent.KEYCODE_ENTER, 1_200)))
+        assertTrue(session.onKeyEvent(up(KeyEvent.KEYCODE_ENTER, 1_200)))
+        assertEquals("/", buffer.value)
+        assertNull(keypad.engine.symbolRing)
+    }
+
+    @Test
+    fun `the qwerty's sym key steps the same ring`() {
+        val keypad = Keypad.forTesting(scope, words, KeypadModule.Qwerty)
+        val buffer = SessionBuffer()
+        val session = T9Session(keypad, buffer, scope, symbols = SymbolSet.Uri.ring(qwerty = false))
+
+        session.onKeyEvent(down(QwertyLayout.SYM, 1_000))
+        assertTrue(session.onKeyEvent(up(QwertyLayout.SYM, 1_000)))
+        assertEquals(":", buffer.value)
+        session.onKeyEvent(down(QwertyLayout.SYM, 1_100))
+        assertTrue(session.onKeyEvent(up(QwertyLayout.SYM, 1_100)))
+        assertEquals("/", buffer.value)
     }
 }

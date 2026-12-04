@@ -216,4 +216,77 @@ class T9EngineTest {
         e.tap(40, "l", b, 100)
         assertEquals("hell", b.value)
     }
+
+    // ---- Symbols a field asks for ----
+
+    @Test fun `a url leads with the two characters that make it one`() {
+        val e = engine()
+        val b = StringBuffer()
+        e.key(T9Key.Star, b, 1_000, symbols = SymbolSet.Uri.ring(qwerty = false))
+        assertEquals(":", b.value)
+        e.key(T9Key.Star, b, 1_100, symbols = SymbolSet.Uri.ring(qwerty = false))
+        assertEquals("/", b.value)
+        assertEquals(1, e.symbolRingIndex)
+    }
+
+    @Test fun `the ring is published while a symbol cycles and gone once it settles`() {
+        val e = engine()
+        val b = StringBuffer()
+        e.key(T9Key.Star, b, 1_000, symbols = SymbolSet.Uri.ring(qwerty = false))
+        assertEquals(SymbolSet.Uri.ring(qwerty = false), e.symbolRing)
+        e.tick(b, 1_000 + T9Engine.TAP_MS)
+        assertNull(e.symbolRing)
+        assertEquals(0, e.symbolRingIndex)
+    }
+
+    @Test fun `letters and digits never publish a ring`() {
+        val e = engine()
+        val b = StringBuffer()
+        e.key(T9Key.D2, b, 1_000)
+        assertNull(e.symbolRing)
+        e.key(T9Key.D1, b, 2_000)
+        assertNull(e.symbolRing)
+    }
+
+    @Test fun `picking a ring entry types it and settles the tap`() {
+        val e = engine()
+        val b = StringBuffer()
+        e.key(T9Key.Star, b, 1_000, symbols = SymbolSet.Uri.ring(qwerty = false))
+        e.pickSymbol(3, b)
+        assertEquals("_", b.value)
+        assertNull(e.symbolRing)
+        assertNull(e.highlight)
+    }
+
+    @Test fun `the d-pad steps the open ring and restarts its clock`() {
+        val e = engine()
+        val b = StringBuffer()
+        e.key(T9Key.Star, b, 1_000, symbols = SymbolSet.Uri.ring(qwerty = false))
+        assertTrue(e.moveSymbol(1, b, 1_500))
+        assertEquals("/", b.value)
+        // Stepping counts as a press: the ring must not settle one tap-length after the first.
+        e.tick(b, 1_500 + T9Engine.TAP_MS - 1)
+        assertEquals(SymbolSet.Uri.ring(qwerty = false), e.symbolRing)
+    }
+
+    @Test fun `a search box keeps the ring it had, with the underscore added`() {
+        assertTrue(T9Engine.SYMBOLS.contains('_'))
+        assertTrue(QwertyLayout.SYMBOLS.contains('_'))
+        assertEquals(T9Engine.SYMBOLS, SymbolSet.Text.ring(qwerty = false))
+        assertEquals(QwertyLayout.SYMBOLS, SymbolSet.Text.ring(qwerty = true))
+        assertEquals("@._-+", SymbolSet.Email.ring(qwerty = true))
+    }
+
+    @Test fun `a field type chooses its ring`() {
+        assertEquals(SymbolSet.Uri, SymbolSet.of(androidx.compose.ui.text.input.KeyboardType.Uri))
+        assertEquals(SymbolSet.Email, SymbolSet.of(androidx.compose.ui.text.input.KeyboardType.Email))
+        assertEquals(SymbolSet.Text, SymbolSet.of(androidx.compose.ui.text.input.KeyboardType.Text))
+    }
+
+    @Test fun `the one key reaches a colon too`() {
+        val e = engine()
+        val b = StringBuffer()
+        e.type(b, "11111")
+        assertEquals(":", b.value)
+    }
 }

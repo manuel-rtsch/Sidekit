@@ -80,6 +80,7 @@ import hrln.interactive.sidekit.design.input.Dictation
 import hrln.interactive.sidekit.design.input.KeypadModule
 import hrln.interactive.sidekit.design.input.LocalKeypad
 import hrln.interactive.sidekit.design.input.QwertyLayout
+import hrln.interactive.sidekit.design.input.SymbolSet
 import hrln.interactive.sidekit.design.input.T9Engine
 import hrln.interactive.sidekit.design.input.T9Mode
 import hrln.interactive.sidekit.design.input.T9Session
@@ -191,6 +192,11 @@ fun SidekitTextField(
             )
         }
     }
+    // What `*` and the mini QWERTY's SYM cycle: an address leads with `:` and `/`, a search box
+    // does not. Read by the session, so the ring is the field's and never another field's.
+    val qwerty = keypad?.module == KeypadModule.Qwerty
+    val symbols = remember(keyboardType, qwerty) { SymbolSet.of(keyboardType).ring(qwerty) }
+    SideEffect { session?.symbols = symbols }
     val t9 = keypad?.typing == true
     // Next means "hand the typing on", Done means "I am finished with this field". Asking for Next
     // without a target leaves the ordinary action in place rather than a key that does nothing.
@@ -604,6 +610,41 @@ internal const val TYPING_MODE_KEY = "t9.0"
  * or shrinks between one and three buttons, instead of rebuilding.
  */
 private fun t9Actions(context: Context, engine: T9Engine, session: T9Session, suggestions: Boolean, dictation: Dictation?, compact: Boolean, maxSuggestions: Int, onDictate: () -> Unit, onDone: () -> Unit): List<SideAction> {
+    // The mode button is the strip's first slot and stays there. It is the only way from the strip
+    // to 123 without the keypad, Down from the field asks for it by name, and a slot that switches
+    // between "Abc" and "type this symbol" is a slot that types a colon when the user wanted
+    // digits. So the ring sits beside it, never on top of it.
+    val mode = SideAction(
+        TYPING_MODE_KEY,
+        engine.modeLabel,
+        tone = ActionTone.Muted,
+        weight = if (compact) 1f else 0.8f,
+        dense = true,
+        motion = ActionMotion.Up,
+        contentDescription = context.getString(R.string.sk_sidekit_input_mode, engine.modeLabel)
+    ) {
+        session.setMode(if (engine.mode == T9Mode.MultiTap) T9Mode.Numeric else T9Mode.MultiTap)
+    }
+    // A symbol still cycling owns what is left of the bar: the field's own ring is the answer to
+    // "what does * do here", and it is on screen for as long as the tap is undecided. The window
+    // slides with the ring, so a long ring stays readable in the strip's few slots.
+    val ring = engine.symbolRing
+    if (ring != null) {
+        val start = engine.symbolRingIndex.coerceIn(0, ring.lastIndex)
+        val shown = minOf((maxSuggestions - 1).coerceAtLeast(1), ring.length)
+        return listOf(mode) + (0 until shown).map { offset ->
+            val index = (start + offset) % ring.length
+            val symbol = ring[index].toString()
+            SideAction(
+                key = "t9.sym.$offset",
+                label = symbol,
+                tone = if (offset == 0) ActionTone.Primary else ActionTone.Muted,
+                weight = 0.8f,
+                dense = true,
+                contentDescription = context.getString(R.string.sk_sidekit_symbol, symbol)
+            ) { session.pickSymbol(index) }
+        }
+    }
     if (engine.composing && suggestions) {
         return engine.candidates.take(maxSuggestions).mapIndexed { i, word ->
             val chosen = i == engine.selected
@@ -619,9 +660,7 @@ private fun t9Actions(context: Context, engine: T9Engine, session: T9Session, su
         }
     }
     return listOfNotNull(
-        SideAction("t9.0", engine.modeLabel, tone = ActionTone.Muted, weight = if (compact) 1f else 0.8f, dense = true, motion = ActionMotion.Up, contentDescription = context.getString(R.string.sk_sidekit_input_mode, engine.modeLabel)) {
-            session.setMode(if (engine.mode == T9Mode.MultiTap) T9Mode.Numeric else T9Mode.MultiTap)
-        },
+        mode,
         // No mic for digits: a number is quicker to key than to say.
         if (dictation != null && engine.mode != T9Mode.Numeric) {
             SideAction(
