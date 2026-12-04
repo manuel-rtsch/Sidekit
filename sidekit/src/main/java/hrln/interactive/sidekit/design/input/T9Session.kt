@@ -42,7 +42,9 @@ internal class T9Session(
     private val keypad: Keypad,
     val buffer: T9Buffer,
     private val scope: CoroutineScope,
-    private val onEscape: () -> Unit = {}
+    private val onEscape: () -> Unit = {},
+    /** A key that types (not navigation or the suggestion rocker) is about to reach the buffer. */
+    private val onTyping: () -> Unit = {}
 ) {
     private val engine get() = keypad.engine
     private var downKey: T9Key? = null
@@ -75,8 +77,12 @@ internal class T9Session(
             }
         }
         if (handleOk(event)) return true
-        if (QwertyLayout.handles(event.keyCode)) return qwerty(event)
+        if (QwertyLayout.handles(event.keyCode)) {
+            if (event.keyCode != QwertyLayout.SUGGEST) onTyping()
+            return qwerty(event)
+        }
         val key = keyFor(event.keyCode) ?: return false
+        onTyping()
         val now = event.eventTime
         if (key == T9Key.Delete || key == T9Key.Enter) {
             if (event.action == KeyEvent.ACTION_DOWN && (key == T9Key.Delete || event.repeatCount == 0)) {

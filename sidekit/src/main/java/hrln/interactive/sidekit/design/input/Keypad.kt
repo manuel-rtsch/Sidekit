@@ -108,6 +108,19 @@ class Keypad internal constructor(
     var onScreenKeyboard: Boolean by mutableStateOf(false)
         internal set
 
+    /**
+     * True while the cursor is in a field's typing strip (the action bar showing that field's mode,
+     * dictation and Done buttons). The field keeps [session] alive behind the strip; the keys
+     * belong to its buttons then, and [dispatch] leaves them to the platform so they move the
+     * cursor and press the focused button instead of typing into the field. Navigation defaults
+     * apply as they do outside a field, so the mini QWERTY's cross can drive the strip too.
+     *
+     * Set by the canvas while the action bar has focus and is showing a strip rather than the
+     * screen's own actions.
+     */
+    var typingStripFocused: Boolean by mutableStateOf(false)
+        internal set
+
     @Volatile private var words: T9Words = T9Words.Empty
     private var wordsJob: Job? = null
     private val userWords = T9UserWords()
@@ -168,7 +181,7 @@ class Keypad internal constructor(
         var event = mapper.translate(raw) ?: return null
         // The touch keyboard is the input while it is up: a key is a character, not a navigation
         // default, whichever module sent it (the mini QWERTY's T / D / B / J cross above all).
-        if (mapper.customModule == null && !textFocused && !onScreenKeyboard) {
+        if (mapper.customModule == null && (!textFocused || typingStripFocused) && !onScreenKeyboard) {
             NavControls.applyDefault(detected, event.keyCode)
                 ?.takeUnless { fallbacks.isNotEmpty() && isTypingKey(event.keyCode) }
                 ?.let { event = event.withCode(it) }
@@ -183,10 +196,14 @@ class Keypad internal constructor(
      * While the on-screen keyboard is up it is the input instead: every key is left to the platform,
      * which hands it to the focused field as the character printed on it. T9 must not translate it
      * (`1` is `1`, not `.`), and a press must not focus the field behind the keyboard's bar.
+     *
+     * The same goes while focus is in the action bar: the typing strip's buttons are the field's own
+     * controls, so OK presses the focused button and the arrows move between buttons instead of
+     * typing.
      */
     fun dispatch(event: KeyEvent): Boolean {
         observe(event)
-        if (!typing || onScreenKeyboard) return false
+        if (!typing || onScreenKeyboard || typingStripFocused) return false
         session?.let { return it.onKeyEvent(event) }
         val target = fallbacks.lastOrNull()
         if (target != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && isTypingKey(event.keyCode)) {

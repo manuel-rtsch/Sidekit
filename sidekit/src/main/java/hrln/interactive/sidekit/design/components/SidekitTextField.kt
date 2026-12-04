@@ -3,10 +3,14 @@ package hrln.interactive.sidekit.design.components
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.speech.SpeechRecognizer
+import android.view.autofill.AutofillManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -55,6 +59,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
@@ -67,6 +72,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import hrln.interactive.sidekit.design.R
 import hrln.interactive.sidekit.design.action.ActionMotion
 import hrln.interactive.sidekit.design.action.ActionTone
+import hrln.interactive.sidekit.design.action.LocalChrome
 import hrln.interactive.sidekit.design.action.PublishActionOverride
 import hrln.interactive.sidekit.design.action.SideAction
 import hrln.interactive.sidekit.design.icons.SidekitIcon
@@ -81,6 +87,7 @@ import hrln.interactive.sidekit.design.input.TextFieldT9Buffer
 import hrln.interactive.sidekit.design.input.insertDictated
 import hrln.interactive.sidekit.design.input.rememberDictation
 import hrln.interactive.sidekit.design.theme.SidekitTheme
+import kotlinx.coroutines.delay
 
 /**
  * The SideKit text field. With the Sundial or game controller attached it behaves like any text
@@ -95,8 +102,9 @@ import hrln.interactive.sidekit.design.theme.SidekitTheme
  *
  * A single-line field hands D-pad Up / Down to focus navigation instead of the caret: there is no
  * second line to move within, and on a keypad that types the field is the only focused thing on
- * screen, so Up / Down are how the rest of the screen is reached again. Multi-line fields keep the
- * caret. On the mini QWERTY, whose direction cross types letters while a field owns the keypad,
+ * screen, so Up / Down are how the rest of the screen is reached again. The typing strip is on that
+ * way: D-pad Down from the field lands on its mode button (then the mic and Done), and Up from the
+ * strip gives the field back. Multi-line fields keep the caret. On the mini QWERTY, whose direction cross types letters while a field owns the keypad,
  * tapping the suggestion rocker with nothing to complete also leaves the field, and holding it
  * leaves while finishing the word.
  *
@@ -120,7 +128,10 @@ import hrln.interactive.sidekit.design.theme.SidekitTheme
  *   [onDone] is set, `Default` otherwise.
  * @param onNext runs when the action key is `Next`; the caller moves the focus and the keyboard
  *   stays up, so a form is filled without returning the screen's actions.
- * @param contentType the autofill hint for this field, so a password manager can fill it.
+ * @param contentType the autofill hint for this field, so a password manager can fill it. A field
+ *   focused by a keypad that types dismisses the platform's autofill picker instead, and does not
+ *   publish the hint: the picker is a window of its own that takes the cursor and every key, and
+ *   with no on-screen keyboard up there is nothing to hand them back to.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -147,6 +158,10 @@ fun SidekitTextField(
     contentType: ContentType? = null
 ) {
     val keypad = LocalKeypad.current
+    val chrome = LocalChrome.current
+    // Focus can sit in the action bar below the screen. When that bar is a field's typing strip,
+    // the cursor is on the strip's own mode / dictation / Done buttons, not off the field.
+    val barFocused = chrome?.barFocused == true && chrome.barIsOverride
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -154,6 +169,10 @@ fun SidekitTextField(
     // the same frame as the screen and the action bar morphs once, not twice.
     var focused by remember { mutableStateOf(autoFocus) }
     var awaitingFocus by remember { mutableStateOf(autoFocus) }
+    // Done in the typing strip closes it. Clearing focus can hand it straight back to the field
+    // (Android focuses the first focusable when the owner loses focus), so remember the intent:
+    // the next keypad key or a tap in the field opens the strip again.
+    var typingDismissed by remember { mutableStateOf(false) }
     if (autoFocus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
     // Where the field goes when the keypad asks to get out of it: the nearest control that way, or
     // nowhere when the screen has none, which is still better than staying in the field.
@@ -162,7 +181,15 @@ fun SidekitTextField(
     }
     val leaveFromKeypad by rememberUpdatedState { leaveField(FocusDirection.Down) }
     val session = remember(keypad, state) {
-        keypad?.let { T9Session(it, TextFieldT9Buffer(state), scope, onEscape = { leaveFromKeypad() }) }
+        keypad?.let {
+            T9Session(
+                it,
+                TextFieldT9Buffer(state),
+                scope,
+                onEscape = { leaveFromKeypad() },
+                onTyping = { typingDismissed = false }
+            )
+        }
     }
     val t9 = keypad?.typing == true
     // Next means "hand the typing on", Done means "I am finished with this field". Asking for Next
@@ -210,6 +237,7 @@ fun SidekitTextField(
     // keeps the field, which is how the search bar stays open after a submit.
     val finishAndLeave: () -> Unit = {
         session?.finish()
+        typingDismissed = true
         if (resolvedImeAction != ImeAction.Next) focusManager.clearFocus()
         performAction()
     }
@@ -223,6 +251,15 @@ fun SidekitTextField(
     }
     DisposableEffect(keypad, session) {
         onDispose { if (keypad?.session === session) keypad?.session = null }
+    }
+    // The typing strip stays while the cursor is in it: Down from the field lands on the mode
+    // button instead of the screen's own action bar, and the field gets the keypad back on the
+    // way up. The session identity keeps a move to another field from clearing that field's own.
+    LaunchedEffect(focused, barFocused) {
+        if (!focused && !barFocused && keypad?.session === session) {
+            session?.finish()
+            keypad?.session = null
+        }
     }
     // The module was swapped mid-edit: put the virtual keyboard away for a keypad with letters,
     // bring it up for one without (Sundial, game controller).
@@ -252,8 +289,9 @@ fun SidekitTextField(
     }
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // Focus can move while the permission dialog is up; then the phrase has nowhere to go.
+        // A cursor in the typing bar is still this field's, so a phrase from its mic lands here.
         if (granted) {
-            if (focused) dictate()
+            if (focused || barFocused) dictate()
         } else {
             Toast.makeText(context, R.string.sk_sidekit_dictation_microphone, Toast.LENGTH_SHORT).show()
         }
@@ -261,10 +299,27 @@ fun SidekitTextField(
     // Leaving the field ends dictation; a phrase still in flight would land in the wrong place.
     LaunchedEffect(focused) { if (!focused) speech.release() }
 
+    // The platform autofill picker is a window of its own: it takes the window focus, and with it
+    // every key. On a keypad that types there is no on-screen keyboard to hand the keys back, so
+    // the picker would leave the field unfillable. End the session once the picker has had time
+    // to appear; the service can only start one per focus, so one dismissal is enough. The
+    // on-screen keyboard path keeps autofill untouched.
+    val autofill = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.getSystemService(AutofillManager::class.java) else null
+    }
+    LaunchedEffect(focused, t9, autofill) {
+        if (!focused || !t9 || autofill == null) return@LaunchedEffect
+        delay(AUTOFILL_PICKER_GRACE_MS)
+        runCatching { autofill.cancel() }
+    }
+
     // The typing bar belongs to the keypad. A visible on-screen keyboard is the input instead, and
     // the screen behind it has already given up its own bar to it.
     val imeVisible = LocalImeVisible.current ?: WindowInsets.isImeVisible
-    if (focused && t9 && keypad != null && session != null && !imeVisible) {
+    // The strip exists only where the keypad types and the platform keyboard is not the input.
+    val stripShown = !typingDismissed && t9 && keypad != null && session != null && !imeVisible
+    val typingOwner = focused || (barFocused && keypad?.session === session)
+    if (stripShown && typingOwner) {
         PublishActionOverride(
             t9Actions(
                 context = context,
@@ -311,6 +366,14 @@ fun SidekitTextField(
     val highlight: () -> TextRange? = { if (!masked && focused && keypad?.session === session) keypad?.engine?.highlight else null }
     val fieldModifier = modifier
         .focusRequester(focusRequester)
+        // A tap in the field reopens the typing strip after Done closed it. Observe the press
+        // without consuming it, so the text field keeps its own tap and caret handling.
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                typingDismissed = false
+            }
+        }
         .onFocusChanged { f ->
             if (awaitingFocus && !f.isFocused) return@onFocusChanged
             awaitingFocus = false
@@ -324,17 +387,25 @@ fun SidekitTextField(
             }
             if (keypad == null || session == null) return@onFocusChanged
             if (f.isFocused) {
+                // Coming back from another field reopens a strip that Done closed; the focus the
+                // owner restores to this same field does not.
+                if (keypad.session !== session) typingDismissed = false
                 keypad.session = session
                 keypad.prepare()
             } else if (keypad.session === session) {
+                // Settle the word but keep the session: focus may have moved into the typing bar,
+                // whose buttons are this field's own. The effect below gives it up when the
+                // cursor lands anywhere else.
                 session.finish()
-                keypad.session = null
             }
         }
         // A one-line field has no vertical caret targets, so Up / Down mean "leave the field"
-        // there. Intercept before the text field: otherwise it eats Up to move the caret to the
-        // line start, and the screen never sees the navigation. Modified arrows stay the text
-        // field's (Shift+Up selects, Ctrl+arrows move by words).
+        // there. Down goes to the field's own typing strip first: the strip is the field's
+        // toolbar, and Enter is already the way on to the next field. Up is the way back to the
+        // content (the bar hands it back to the field it belongs to), and without a strip both
+        // keep the plain spatial move. Intercept before the text field: otherwise it eats Up to
+        // move the caret to the line start, and the screen never sees the navigation. Modified
+        // arrows stay the text field's (Shift+Up selects, Ctrl+arrows move by words).
         .onPreviewKeyEvent { event ->
             if (!singleLine) return@onPreviewKeyEvent false
             val rocker = keypad?.module == KeypadModule.Qwerty && event.nativeKeyEvent.keyCode == QwertyLayout.SUGGEST
@@ -357,7 +428,15 @@ fun SidekitTextField(
                 Key.DirectionUp, Key.DirectionDown -> {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                         session?.finish()
-                        leaveField(if (event.key == Key.DirectionUp) FocusDirection.Up else FocusDirection.Down)
+                        // Settling the word morphs suggestions back into the mode / mic / Done
+                        // buttons, so the key survives the swap even when it just showed words.
+                        val toStrip = event.key == Key.DirectionDown &&
+                            stripShown && chrome?.focusActionBar(TYPING_MODE_KEY) == true
+                        if (!toStrip) {
+                            leaveField(
+                                if (event.key == Key.DirectionUp) FocusDirection.Up else FocusDirection.Down
+                            )
+                        }
                     }
                     true
                 }
@@ -387,8 +466,10 @@ fun SidekitTextField(
                 session.onKeyEvent(native)
             }
         }
-        // Autofill keeps the hint on the field itself, not on the card around it.
-        .then(if (contentType != null) Modifier.contentType(contentType) else Modifier)
+        // Autofill keeps the hint on the field itself, not on the card around it. A keypad that
+        // types does not publish it: the platform's picker window would take the cursor and the
+        // keys that are the whole input, and there is no on-screen keyboard to hand them to.
+        .then(if (contentType != null && keypad?.typing != true) Modifier.contentType(contentType) else Modifier)
     val fieldKeyboardOptions = KeyboardOptions(
         autoCorrectEnabled = autoCorrectEnabled,
         keyboardType = keyboardType,
@@ -506,6 +587,16 @@ fun SidekitTextField(
         contentType = contentType
     )
 }
+
+/**
+ * How long after a typing field takes focus the platform autofill picker is asked to close. The
+ * service answers asynchronously, so cancelling on the focus event itself would arrive before the
+ * picker exists.
+ */
+private const val AUTOFILL_PICKER_GRACE_MS = 400L
+
+/** The typing strip's mode button; Down from the field asks for it by name. */
+internal const val TYPING_MODE_KEY = "t9.0"
 
 /**
  * The keypad typing action bar. Keys are positional (`t9.0`, `t9.1`, `t9.2`) so the bar's buttons

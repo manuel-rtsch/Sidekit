@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -289,6 +290,11 @@ internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
     val target = state.bar
     val owned = state.hasOwner
     SideEffect { if (owned) model.sync(target, scope) }
+    // The bar reports its own focus so a typing strip knows the cursor moved into its buttons
+    // rather than off the field. A bar that leaves with the cursor must clear the flag.
+    DisposableEffect(state) {
+        onDispose { state.setBarFocused(false) }
+    }
 
     // A notice owns the bar for a short, fixed time. The timer lives here rather than in each
     // screen so every app gets the same duration and the bar always comes back.
@@ -349,6 +355,7 @@ internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(spacing.actionBarHeight)
+            .onFocusChanged { state.setBarFocused(it.hasFocus) }
             // The bar is drawn over the content, so the geometric Up search from a bar button
             // has nothing reliable to find (especially once the list has scrolled). Hand Up
             // back to the content explicitly instead. Only keys inside the bar reach this.

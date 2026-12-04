@@ -80,6 +80,31 @@ class KeypadOnScreenKeyboardTest {
     }
 
     @Test
+    fun `keys in the action bar are left to the bar while the field keeps the session`() {
+        val keypad = keypad()
+        val buffer = TouchBuffer()
+        keypad.session = T9Session(keypad, buffer, scope)
+        keypad.typingStripFocused = true
+
+        // The strip's buttons are the field's own controls: OK must press the focused button and
+        // the arrows must move between buttons instead of typing into the field behind them.
+        assertFalse(keypad.dispatch(down(KeyEvent.KEYCODE_2)))
+        assertFalse(keypad.dispatch(up(KeyEvent.KEYCODE_2)))
+        assertFalse(keypad.dispatch(down(KeyEvent.KEYCODE_ENTER)))
+        assertEquals("", buffer.value)
+    }
+
+    @Test
+    fun `the mini qwerty cross navigates the bar even though the field keeps the session`() {
+        val keypad = keypad(KeypadModule.Qwerty)
+        keypad.session = T9Session(keypad, TouchBuffer(), scope)
+        keypad.typingStripFocused = true
+
+        val event = keypad.translateForUi(down(KeyEvent.KEYCODE_T))
+        assertEquals(KeyEvent.KEYCODE_DPAD_UP, event?.keyCode)
+    }
+
+    @Test
     fun `with the keyboard down the keypad types again`() {
         val keypad = keypad()
         val buffer = TouchBuffer()

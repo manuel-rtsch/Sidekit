@@ -225,6 +225,21 @@ class HeaderSpec(
  */
 @Stable
 class ChromeState {
+    /**
+     * True while focus is anywhere in the action bar. The typing strip's mode, dictation and Done
+     * buttons are the focused field's own controls, so the strip (and the field's keypad session)
+     * stays while one of them has the cursor; keys then belong to the bar, not to typing.
+     */
+    var barFocused: Boolean by mutableStateOf(false)
+        private set
+
+    internal fun setBarFocused(focused: Boolean) {
+        if (barFocused != focused) barFocused = focused
+    }
+
+    /** True while the bar shows a temporary strip (a field's typing bar) instead of the screen's. */
+    internal val barIsOverride: Boolean get() = overrides.isNotEmpty()
+
     internal val publishers = mutableStateListOf<ChromePublisher>()
 
     /** Temporary bars that take over from the screen's (T9 suggestions while typing). */

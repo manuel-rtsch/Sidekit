@@ -141,6 +141,12 @@ fun SidekitCanvas(
             // While the on-screen keyboard is up its keys are the input: the keypad leaves them to
             // the focused field one character at a time instead of typing them through T9.
             SideEffect { keypad?.onScreenKeyboard = imeVisible }
+            // Keys pressed while the cursor is in the typing strip belong to its buttons, even
+            // though the field's session stays alive behind it. The screen's own action bar keeps
+            // the old behaviour: typing still starts in the screen's main field. Read the state in
+            // composition so the canvas recomposes (and republishes the flag) when it changes.
+            val typingStripFocused = chrome.barFocused && chrome.barIsOverride
+            SideEffect { keypad?.typingStripFocused = typingStripFocused }
             LaunchedEffect(textEntry.active, imeVisible) {
                 if (textEntry.active != null && imeVisible) {
                     textEntry.expand()
