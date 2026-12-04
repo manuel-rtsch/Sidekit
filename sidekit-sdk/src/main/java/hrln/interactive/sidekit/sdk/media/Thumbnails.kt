@@ -136,8 +136,14 @@ object Thumbnails {
         cache?.evictAll()
     }
 
-    /** Centre-crops [src] to fill [w] x [h], in RGB_565. */
-    internal fun cropTo(src: Bitmap, w: Int, h: Int): Bitmap {
+    /**
+     * Centre-crops [src] to fill [w] x [h], in RGB_565.
+     *
+     * Public so a caller that has to decode its own bitmap (the album-art endpoint on OEMs whose
+     * thumbnail provider returns nothing) can hold the same "bitmap size == drawn size" contract
+     * instead of copying the crop math. Recycles [src].
+     */
+    fun cropTo(src: Bitmap, w: Int, h: Int): Bitmap {
         val scale = max(w / src.width.toFloat(), h / src.height.toFloat())
         val cropW = (w / scale).roundToInt().coerceIn(1, src.width)
         val cropH = (h / scale).roundToInt().coerceIn(1, src.height)
@@ -174,6 +180,16 @@ fun Thumbnail(uri: Uri?, width: Dp, height: Dp, modifier: Modifier = Modifier) {
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawThumbnail(image: ImageBitmap) {
+    if (image.width <= 0 || image.height <= 0 || size.width <= 0f || size.height <= 0f) return
     val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
-    drawImage(image, srcOffset = IntOffset.Zero, srcSize = IntSize(image.width, image.height), dstSize = dst)
+    // Crop rather than stretch when the box and the bitmap disagree, same as drawRemoteArtwork.
+    val scale = max(size.width / image.width, size.height / image.height)
+    val srcW = (size.width / scale).roundToInt().coerceIn(1, image.width)
+    val srcH = (size.height / scale).roundToInt().coerceIn(1, image.height)
+    drawImage(
+        image,
+        srcOffset = IntOffset((image.width - srcW) / 2, (image.height - srcH) / 2),
+        srcSize = IntSize(srcW, srcH),
+        dstSize = dst
+    )
 }

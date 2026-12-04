@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,6 +35,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +88,9 @@ object RemoteArtwork {
     private const val MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024
     private const val TIMEOUT_MS = 10_000
     private const val ATOMIC_TEMP_SUFFIX = ".new"
+
+    /** Quality of the WebP files in the disk cache; the source is already RGB_565. */
+    private const val DISK_QUALITY = 85
 
     /** A write whose temp file is older than this is not in flight; nothing takes an hour. */
     private const val STALE_TEMP_MS = 60L * 60_000
@@ -326,7 +331,7 @@ object RemoteArtwork {
         val atomic = AtomicFile(file)
         try {
             val out = atomic.startWrite()
-            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+            if (!bitmap.compress(diskFormat(), DISK_QUALITY, out)) {
                 atomic.failWrite(out)
                 return
             }
@@ -343,6 +348,18 @@ object RemoteArtwork {
     }
 
     private fun tempFile(file: File) = File(file.path + ATOMIC_TEMP_SUFFIX)
+
+    /**
+     * WebP rather than PNG: the bitmap is already sampled down and quantised to RGB_565, so a lossy
+     * pass at [DISK_QUALITY] costs nothing visible and writes a fraction of the bytes. Below API 30
+     * there is no WEBP_LOSSY constant; plain WEBP is the lossy encoder there.
+     */
+    @Suppress("DEPRECATION")
+    private fun diskFormat(): Bitmap.CompressFormat = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Bitmap.CompressFormat.WEBP_LOSSY
+    } else {
+        Bitmap.CompressFormat.WEBP
+    }
 
     /**
      * Keeps the disk cache under [MAX_DISK_BYTES], dropping least-recently-used files first.
@@ -455,7 +472,24 @@ fun RemoteArtworkImage(
     }
 }
 
+/**
+ * Draws [image] filling this box, centre-cropping when the bitmap's aspect does not match.
+ *
+ * The loader normally crops to exactly the size the caller asked for, so source and box agree.
+ * They can still diverge — a panel resize or a re-measure lands before the keyed reload does —
+ * and a plain stretch then distorts the picture for as long as the stale bitmap is on screen.
+ * Cropping the source costs one scale calculation and never shows a stretched cover.
+ */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRemoteArtwork(image: ImageBitmap) {
+    if (image.width <= 0 || image.height <= 0 || size.width <= 0f || size.height <= 0f) return
     val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
-    drawImage(image, srcOffset = IntOffset.Zero, srcSize = IntSize(image.width, image.height), dstSize = dst)
+    val scale = max(size.width / image.width, size.height / image.height)
+    val srcW = (size.width / scale).roundToInt().coerceIn(1, image.width)
+    val srcH = (size.height / scale).roundToInt().coerceIn(1, image.height)
+    drawImage(
+        image,
+        srcOffset = IntOffset((image.width - srcW) / 2, (image.height - srcH) / 2),
+        srcSize = IntSize(srcW, srcH),
+        dstSize = dst
+    )
 }
