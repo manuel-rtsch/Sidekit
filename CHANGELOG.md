@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.14.0 — 2026-12-04
+
+- **A host can sequence the focus scroll itself.** `SidekitList(focusScroll = false)` provides a
+  bring-into-view spec that satisfies every request without moving the list, so a list that closes
+  the outgoing row's gutter, glides, then opens the next row's square is not fought by the built-in
+  `FocusBand`. The default keeps today's behaviour for every other list.
+- **The header fade reaches the panel edges.** The shade under a scrolled list used to stop at the
+  body's page padding, so a row that overhangs the body — a queue row lifted for touch reorder
+  scales to 1.02, and a lazy list clips its cross axis loosely on purpose — rose past the shade's
+  edge still sharp. It now bleeds through the padding on both sides to the panel, which the canvas
+  clips, while the body stays the width it was: the shade's solid end is the canvas colour, so over
+  the bare margin it paints nothing.
+
 ## v1.13.6 — 2026-12-02
 
 - **The on-screen keyboard gets one focused bar.** While the IME is up, the canvas hides the

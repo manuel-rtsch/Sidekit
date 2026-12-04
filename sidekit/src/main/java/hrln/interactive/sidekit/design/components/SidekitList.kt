@@ -26,7 +26,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import hrln.interactive.sidekit.design.motion.BodyEntrance
 import hrln.interactive.sidekit.design.motion.LocalBodyEntrance
@@ -146,11 +148,16 @@ fun SidekitList(
             if (headerFade && scrolled.value) {
                 // The scaffold leaves pageGap between its header and the body. Reach up through it
                 // so the shade starts under the header, then fades the first rows into the canvas.
+                // It reaches out through the page padding as well, to the panel edges: its solid
+                // end is the canvas colour, so over the bare margin it paints nothing, while a row
+                // that overhangs the body — a queue row lifted for touch reorder scales to 1.02 —
+                // would otherwise rise past the shade's edge still sharp.
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .offset(y = -spacing.pageGap)
                         .height(LIST_TOP_FADE_HEIGHT)
+                        .bleedBy(spacing.pagePadding)
                         .background(
                             Brush.verticalGradient(
                                 listOf(
@@ -167,6 +174,27 @@ fun SidekitList(
 
 /** Height of the shade a scrolled list puts under the header. */
 private val LIST_TOP_FADE_HEIGHT = 40.dp
+
+/**
+ * Paints [by] past the node's left and right edges without claiming the space: the node keeps the
+ * width its parent gave it, and the overhang is drawn into the parent's padding. The shade uses it
+ * to reach the panel edges, which the canvas clips, so the overhang can never leave the screen.
+ * Drawing outside a node's bounds is not clipped by the layout it sits in, only by a container
+ * that asks for it (the canvas, the panel).
+ */
+private fun Modifier.bleedBy(by: Dp): Modifier = layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val bleed = by.roundToPx()
+    val wide = constraints.copy(
+        minWidth = constraints.maxWidth + bleed * 2,
+        maxWidth = constraints.maxWidth + bleed * 2
+    )
+    val placeable = measurable.measure(wide)
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+}
 
 /** Satisfies every bring-into-view request without moving the list. */
 private object NoFocusScroll : BringIntoViewSpec {
