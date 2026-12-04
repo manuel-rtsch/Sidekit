@@ -50,12 +50,15 @@ internal class T9Session(
     /** A key that types (not navigation or the suggestion rocker) is about to reach the buffer. */
     private val onTyping: () -> Unit = {},
     /** The field's symbol ring; a field resets it when its keyboard type is applied. */
-    var symbols: String = T9Engine.SYMBOLS
+    var symbols: String = T9Engine.SYMBOLS,
+    /** Where a hold's timer runs; a test hands in its own so a hold can be fired by hand. */
+    private val scheduler: HoldToAct.Scheduler = HoldToAct.coroutineScheduler(scope)
 ) {
     private val engine get() = keypad.engine
     private var downKey: T9Key? = null
     private var longFired = false
     private var tickJob: Job? = null
+    private var hold: HoldToAct.Cancellable? = null
     private var acceptedOk = false
     private var downCode = -1
     private var suggestDownAt = -1L
@@ -109,12 +112,13 @@ internal class T9Session(
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
                 downKey = key
                 longFired = false
+                armHold { fireHold(key) }
             } else if (downKey == key && !longFired && event.eventTime - event.downTime >= keypad.longPressMs) {
-                longFired = true
-                engine.key(key, buffer, now, long = true, symbols = symbols)
+                fireHold(key)
             }
 
             KeyEvent.ACTION_UP -> {
+                cancelHold()
                 if (downKey == key && !longFired) {
                     engine.key(key, buffer, now, symbols = symbols)
                     scheduleTick()
@@ -166,15 +170,13 @@ internal class T9Session(
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
                 downCode = code
                 longFired = false
+                armHold { fireQwertyHold(code) }
             } else if (downCode == code && !longFired && now - event.downTime >= keypad.longPressMs) {
-                longFired = true
-                when (code) {
-                    QwertyLayout.CASE -> engine.key(T9Key.Pound, buffer, now, long = true, symbols = symbols)
-                    else -> QwertyLayout.printed[code]?.let { engine.type(it, buffer) }
-                }
+                fireQwertyHold(code)
             }
 
             KeyEvent.ACTION_UP -> {
+                cancelHold()
                 if (downCode == code && !longFired) {
                     when (code) {
                         QwertyLayout.CASE -> engine.key(T9Key.Pound, buffer, now)
@@ -211,18 +213,18 @@ internal class T9Session(
             return true
         }
         if (event.action == KeyEvent.ACTION_UP) {
+            cancelHold()
             suggestDownAt = -1
             return engine.composing
         }
         if (event.repeatCount == 0) {
             suggestDownAt = event.eventTime
+            armHold { fireSuggestHold() }
             if (engine.composing) engine.moveSelection(1)
             return engine.composing
         }
         if (engine.composing && suggestDownAt >= 0 && now - suggestDownAt >= keypad.longPressMs) {
-            finish()
-            suggestedOut = true
-            onEscape()
+            fireSuggestHold()
             return true
         }
         if (engine.composing) engine.moveSelection(1)
@@ -236,7 +238,53 @@ internal class T9Session(
 
     fun finish() {
         tickJob?.cancel()
+        cancelHold()
         engine.finish(buffer)
+    }
+
+    /**
+     * Runs a key's hold once it has been down for the module's long-press time.
+     *
+     * The platform's key repeat is not what a hold can be built on: the Sidephone's key device
+     * reports `HandlesKeyRepeat: false`, so holding `#` delivered a single press and only cycled the
+     * case — there was no way from letters to digits on a phone keypad, and no printed digit under a
+     * held digit key. The timer is the same rule the chrome keys already follow ([HoldToAct]); a
+     * repeat, where a device does send one, finds [longFired] already set and does nothing.
+     */
+    private fun armHold(action: () -> Unit) {
+        hold?.cancel()
+        hold = scheduler.schedule(keypad.longPressMs, action)
+    }
+
+    private fun cancelHold() {
+        hold?.cancel()
+        hold = null
+    }
+
+    private fun fireHold(key: T9Key) {
+        if (downKey != key || longFired) return
+        longFired = true
+        cancelHold()
+        engine.key(key, buffer, SystemClock.uptimeMillis(), long = true, symbols = symbols)
+    }
+
+    private fun fireQwertyHold(code: Int) {
+        if (downCode != code || longFired) return
+        longFired = true
+        cancelHold()
+        when (code) {
+            QwertyLayout.CASE -> engine.key(T9Key.Pound, buffer, SystemClock.uptimeMillis(), long = true, symbols = symbols)
+            else -> QwertyLayout.printed[code]?.let { engine.type(it, buffer) }
+        }
+    }
+
+    /** A held suggestion rocker finishes the word and leaves the field. */
+    private fun fireSuggestHold() {
+        if (suggestDownAt < 0 || suggestedOut || !engine.composing) return
+        cancelHold()
+        finish()
+        suggestedOut = true
+        onEscape()
     }
 
     fun setMode(mode: T9Mode) = engine.setMode(mode, buffer)

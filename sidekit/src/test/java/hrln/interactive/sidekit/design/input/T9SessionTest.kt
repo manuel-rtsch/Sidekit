@@ -38,6 +38,25 @@ class T9SessionTest {
         return T9Session(keypad, buffer, scope, onEscape = escaped) to keypad
     }
 
+    /**
+     * A hold timer nobody fires but the test. The phone keypad sends no repeat events of its own, so
+     * the hold cannot be tested by feeding repeats: it is the timer that has to be proven.
+     */
+    private class ManualScheduler : HoldToAct.Scheduler {
+        private var action: (() -> Unit)? = null
+
+        override fun schedule(delayMs: Long, action: () -> Unit): HoldToAct.Cancellable {
+            this.action = action
+            return HoldToAct.Cancellable { if (this.action === action) this.action = null }
+        }
+
+        /** The long-press time passing with the key still down. */
+        fun passLongPress() {
+            action?.invoke()
+            action = null
+        }
+    }
+
     private fun down(code: Int, at: Long, repeat: Int = 0) = KeyEvent(at, at, KeyEvent.ACTION_DOWN, code, repeat)
 
     private fun up(code: Int, at: Long) = KeyEvent(at, at, KeyEvent.ACTION_UP, code, 0)
@@ -94,6 +113,77 @@ class T9SessionTest {
         assertTrue(session.onKeyEvent(up(KeyEvent.KEYCODE_ENTER, 1_200)))
         assertEquals("/", buffer.value)
         assertNull(keypad.engine.symbolRing)
+    }
+
+    @Test
+    fun `holding hash reaches digits and a second hash comes back`() {
+        val keypad = Keypad.forTesting(scope, words, KeypadModule.T9)
+        val buffer = SessionBuffer()
+        val scheduler = ManualScheduler()
+        val session = T9Session(keypad, buffer, scope, scheduler = scheduler)
+
+        session.onKeyEvent(down(KeyEvent.KEYCODE_POUND, 1_000))
+        assertEquals(T9Mode.MultiTap, keypad.engine.mode)
+        scheduler.passLongPress()
+        assertEquals(T9Mode.Numeric, keypad.engine.mode)
+
+        // The release of a held key is that hold, not also a tap that cycles the case.
+        session.onKeyEvent(up(KeyEvent.KEYCODE_POUND, 1_400))
+        assertEquals(T9Mode.Numeric, keypad.engine.mode)
+
+        session.onKeyEvent(down(KeyEvent.KEYCODE_4, 2_000))
+        session.onKeyEvent(up(KeyEvent.KEYCODE_4, 2_000))
+        assertEquals("4", buffer.value)
+
+        // In digits `#` is the way back to letters, so the field is never stuck in 123.
+        session.onKeyEvent(down(KeyEvent.KEYCODE_POUND, 3_000))
+        session.onKeyEvent(up(KeyEvent.KEYCODE_POUND, 3_000))
+        assertEquals(T9Mode.MultiTap, keypad.engine.mode)
+    }
+
+    @Test
+    fun `holding a digit types the digit`() {
+        val keypad = Keypad.forTesting(scope, words, KeypadModule.T9)
+        val buffer = SessionBuffer()
+        val scheduler = ManualScheduler()
+        val session = T9Session(keypad, buffer, scope, scheduler = scheduler)
+
+        session.onKeyEvent(down(KeyEvent.KEYCODE_2, 1_000))
+        scheduler.passLongPress()
+        assertEquals("2", buffer.value)
+
+        // The release types nothing on top: one press, one character.
+        session.onKeyEvent(up(KeyEvent.KEYCODE_2, 1_400))
+        assertEquals("2", buffer.value)
+    }
+
+    @Test
+    fun `releasing before the long press is a tap`() {
+        val keypad = Keypad.forTesting(scope, words, KeypadModule.T9)
+        val buffer = SessionBuffer()
+        val scheduler = ManualScheduler()
+        val session = T9Session(keypad, buffer, scope, scheduler = scheduler)
+
+        session.onKeyEvent(down(KeyEvent.KEYCODE_POUND, 1_000))
+        session.onKeyEvent(up(KeyEvent.KEYCODE_POUND, 1_100))
+        scheduler.passLongPress()
+
+        assertEquals(T9Mode.MultiTap, keypad.engine.mode)
+        assertEquals(T9Case.Upper, keypad.engine.case)
+    }
+
+    @Test
+    fun `the qwerty's case key holds its way to digits too`() {
+        val keypad = Keypad.forTesting(scope, words, KeypadModule.Qwerty)
+        val buffer = SessionBuffer()
+        val scheduler = ManualScheduler()
+        val session = T9Session(keypad, buffer, scope, scheduler = scheduler)
+
+        session.onKeyEvent(down(QwertyLayout.CASE, 1_000))
+        scheduler.passLongPress()
+
+        assertEquals(T9Mode.Numeric, keypad.engine.mode)
+        assertEquals("", buffer.value)
     }
 
     @Test

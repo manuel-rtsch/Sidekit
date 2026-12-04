@@ -154,6 +154,9 @@ class T9Engine(
         dropIfMoved(buf)
         when {
             key == T9Key.Pound && long -> toggleNumeric(buf)
+            // In digits `#` has no case to cycle: it is the way back to letters, so the key reads
+            // "letters and numbers" in both directions instead of trapping the field in 123.
+            key == T9Key.Pound && mode == T9Mode.Numeric -> toggleNumeric(buf)
             key == T9Key.Pound -> { finishTap(); cycleCase(); suggest(buf) }
             long && key.digit >= 0 && mode == T9Mode.MultiTap -> { finishTap(); insert(buf, key.digit.toString()); suggest(buf) }
             key == T9Key.Delete -> { finishTap(); deleteBack(buf); suggest(buf) }

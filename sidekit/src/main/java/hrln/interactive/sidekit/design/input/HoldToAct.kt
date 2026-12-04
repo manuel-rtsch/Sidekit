@@ -3,6 +3,9 @@ package hrln.interactive.sidekit.design.input
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Gives a key a hold action without changing what a tap does.
@@ -164,6 +167,21 @@ class HoldToAct(
             val runnable = Runnable { action() }
             handler.postDelayed(runnable, delayMs)
             return Cancellable { handler.removeCallbacks(runnable) }
+        }
+    }
+
+    companion object {
+        /**
+         * Holds timed off a coroutine scope, for a caller that already has one (a field's typing
+         * session lives in the composition). The job dies with the scope, so a hold cannot outlive
+         * the field that armed it.
+         */
+        fun coroutineScheduler(scope: CoroutineScope): Scheduler = Scheduler { delayMs, action ->
+            val job = scope.launch {
+                delay(delayMs)
+                action()
+            }
+            Cancellable { job.cancel() }
         }
     }
 }

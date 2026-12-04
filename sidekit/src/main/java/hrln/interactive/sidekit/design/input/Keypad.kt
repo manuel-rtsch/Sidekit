@@ -365,8 +365,9 @@ class Keypad internal constructor(
             scope: CoroutineScope,
             words: T9Words,
             module: KeypadModule = KeypadModule.T9,
-            mapper: KeyMapper = KeyMapper.forTesting()
-        ) = Keypad(null, null, scope, null, module, mapper = mapper).also { it.words = words }
+            mapper: KeyMapper = KeyMapper.forTesting(),
+            longPressMs: Long = KeypadTiming.LONG_PRESS_MS
+        ) = Keypad(null, null, scope, null, module, mapper = mapper, longPressMs = longPressMs).also { it.words = words }
     }
 }
 
