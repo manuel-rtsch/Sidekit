@@ -22,7 +22,9 @@ enum class T9Mode { MultiTap, Numeric }
  * also how the user finds out what it holds.
  */
 enum class SymbolSet {
-    Text, Uri, Email;
+    Text,
+    Uri,
+    Email;
 
     /**
      * The characters a repeat press of `*` / SYM steps through, in order. [qwerty] keeps that
@@ -50,7 +52,21 @@ enum class SymbolSet {
 enum class T9Case { Sentence, Upper, Lower }
 
 /** Keys of the phone-style (T9) keypad. */
-enum class T9Key { D0, D1, D2, D3, D4, D5, D6, D7, D8, D9, Star, Pound, Delete, Enter;
+enum class T9Key {
+    D0,
+    D1,
+    D2,
+    D3,
+    D4,
+    D5,
+    D6,
+    D7,
+    D8,
+    D9,
+    Star,
+    Pound,
+    Delete,
+    Enter;
 
     val digit: Int get() = ordinal.takeIf { it <= 9 } ?: -1
 }
@@ -85,7 +101,7 @@ interface T9Buffer {
 class T9Engine(
     private val words: () -> T9Words,
     private val user: T9UserWords = T9UserWords(),
-    private val onLearn: () -> Unit = {},
+    private val onLearn: () -> Unit = {}
 ) {
     var mode by mutableStateOf(T9Mode.MultiTap)
         private set
@@ -133,6 +149,7 @@ class T9Engine(
     val modeLabel: String
         get() = when (mode) {
             T9Mode.Numeric -> "123"
+
             T9Mode.MultiTap -> when (case) {
                 T9Case.Sentence -> "Abc"
                 T9Case.Upper -> "ABC"
@@ -154,18 +171,41 @@ class T9Engine(
         dropIfMoved(buf)
         when {
             key == T9Key.Pound && long -> toggleNumeric(buf)
+
             // In digits `#` has no case to cycle: it is the way back to letters, so the key reads
             // "letters and numbers" in both directions instead of trapping the field in 123.
             key == T9Key.Pound && mode == T9Mode.Numeric -> toggleNumeric(buf)
-            key == T9Key.Pound -> { finishTap(); cycleCase(); suggest(buf) }
-            long && key.digit >= 0 && mode == T9Mode.MultiTap -> { finishTap(); insert(buf, key.digit.toString()); suggest(buf) }
-            key == T9Key.Delete -> { finishTap(); deleteBack(buf); suggest(buf) }
-            key == T9Key.Enter -> { finish(buf); insert(buf, "\n") }
+
+            key == T9Key.Pound -> {
+                finishTap()
+                cycleCase()
+                suggest(buf)
+            }
+
+            long && key.digit >= 0 && mode == T9Mode.MultiTap -> {
+                finishTap()
+                insert(buf, key.digit.toString())
+                suggest(buf)
+            }
+
+            key == T9Key.Delete -> {
+                finishTap()
+                deleteBack(buf)
+                suggest(buf)
+            }
+
+            key == T9Key.Enter -> {
+                finish(buf)
+                insert(buf, "\n")
+            }
+
             mode == T9Mode.Numeric -> {
                 finishTap()
                 insert(buf, if (key == T9Key.Star) "*" else key.digit.toString())
             }
+
             key == T9Key.Star -> tap(STAR_ID, symbols, buf, now)
+
             else -> tap(key.digit, MULTI_TAP[key.digit], buf, now)
         }
         return true
@@ -374,8 +414,11 @@ class T9Engine(
         // "don't" first instead).
         val typedLower = typed.lowercase()
         val contraction = CONTRACTIONS[key]
-        if (contraction != null) merged.add(contraction)
-        else if (user.count(typedLower) > 0 || isCommonWord(key, dict.firstOrNull())) merged.add(typedLower)
+        if (contraction != null) {
+            merged.add(contraction)
+        } else if (user.count(typedLower) > 0 || isCommonWord(key, dict.firstOrNull())) {
+            merged.add(typedLower)
+        }
         // Words used more than once outrank the dictionary; a word used once follows its best match.
         learned.filter { user.count(it) >= 2 }.forEach(merged::add)
         dict.firstOrNull()?.let(merged::add)
@@ -478,7 +521,7 @@ class T9Engine(
             "don't", "i'm", "i've", "can't", "won't", "isn't", "that's", "you're", "didn't", "doesn't",
             "he's", "she's", "they're", "wasn't", "aren't", "couldn't", "wouldn't", "shouldn't",
             "haven't", "hasn't", "you've", "you'll", "we've", "they've", "what's", "there's", "where's",
-            "hadn't", "weren't", "ain't", "who's", "they'll", "y'all",
+            "hadn't", "weren't", "ain't", "who's", "they'll", "y'all"
         ).associateBy { it.replace("'", "") }
 
         /** True when position [at] starts a sentence: the start of text, or after `. ! ?` or a newline. */

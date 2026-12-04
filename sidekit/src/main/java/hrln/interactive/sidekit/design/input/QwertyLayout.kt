@@ -19,7 +19,7 @@ internal object QwertyLayout {
         KeyEvent.KEYCODE_A to "as", KeyEvent.KEYCODE_D to "df", KeyEvent.KEYCODE_G to "gh",
         KeyEvent.KEYCODE_J to "jk", KeyEvent.KEYCODE_L to "l",
         KeyEvent.KEYCODE_Z to "zx", KeyEvent.KEYCODE_C to "cv", KeyEvent.KEYCODE_B to "bn",
-        KeyEvent.KEYCODE_M to "m",
+        KeyEvent.KEYCODE_M to "m"
     )
 
     /** What a long press types: the legend printed above each key. */
@@ -29,7 +29,7 @@ internal object QwertyLayout {
         KeyEvent.KEYCODE_A to "?", KeyEvent.KEYCODE_D to "4", KeyEvent.KEYCODE_G to "5",
         KeyEvent.KEYCODE_J to "6", KeyEvent.KEYCODE_L to ",",
         KeyEvent.KEYCODE_Z to "@", KeyEvent.KEYCODE_C to "7", KeyEvent.KEYCODE_B to "8",
-        KeyEvent.KEYCODE_M to "9", KeyEvent.KEYCODE_SPACE to "0",
+        KeyEvent.KEYCODE_M to "9", KeyEvent.KEYCODE_SPACE to "0"
     )
 
     /**
@@ -37,7 +37,6 @@ internal object QwertyLayout {
      * `_` is here because a server address needs it and no module carried it before.
      */
     const val SYMBOLS = "*+'\"-=/:;()&#%\$_"
-
 
     const val SUGGEST = KeyEvent.KEYCODE_CTRL_LEFT
     const val SYM = KeyEvent.KEYCODE_ALT_LEFT

@@ -196,7 +196,8 @@ class T9EngineTest {
         val e = engine()
         val b = StringBuffer()
         e.type(b, "4433")
-        b.start = 0; b.end = 0
+        b.start = 0
+        b.end = 0
         e.type(b, "8")
         assertEquals("THe", b.value)
     }
