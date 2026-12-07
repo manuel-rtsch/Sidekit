@@ -304,6 +304,12 @@ internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
     }
     val target = state.bar
     val owned = state.hasOwner
+    // Frame-by-frame during a height transition. The read happens in the layout phase (below), so a
+    // 250 ms growth re-lays out the bar and nothing else: no recomposition, and the page keeps the
+    // band it reserved.
+    val visibleHeight = LocalActionBarVisibleHeight.current
+    val settledHeight = LocalActionBarHeight.current
+    val density = LocalDensity.current
     SideEffect { if (owned) model.sync(target, scope) }
     // The bar reports its own focus so a typing strip knows the cursor moved into its buttons
     // rather than off the field. A bar that leaves with the cursor must clear the flag.
@@ -376,7 +382,15 @@ internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(LocalActionBarHeight.current)
+            .then(
+                remember(visibleHeight, settledHeight, density) {
+                    Modifier.layout { measurable, constraints ->
+                        val height = with(density) { (visibleHeight?.value ?: settledHeight).roundToPx() }
+                        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    }
+                }
+            )
             .onFocusChanged { state.setBarFocused(it.hasFocus) }
             // The bar is drawn over the content, so the geometric Up search from a bar button
             // has nothing reliable to find (especially once the list has scrolled). Hand Up
@@ -572,6 +586,10 @@ private fun SlotSurface(slot: ActionSlot, model: ActionBarModel, focusRequester:
 @Composable
 private fun SlotContent(slot: ActionSlot) {
     val distance = with(LocalDensity.current) { CONTENT_TRAVEL.toPx() }
+    // Labels are measured against the tall bar whatever the bar's current height, so the text is
+    // shaped once per content change instead of once per animation frame; a label that would need
+    // more than the tall bar has already asked for it (see ActionBarRoom).
+    val labelRoom = with(LocalDensity.current) { ActionBarHeightTouch.roundToPx() }
     // Labels slide in and out of the button's edges rather than over its neighbours. A canvas
     // clipRect: cheaper than an outline clip and honoured by every renderer.
     Box(Modifier.drawWithContent { clipRect { this@drawWithContent.drawContent() } }, contentAlignment = Alignment.Center) {
@@ -595,7 +613,7 @@ private fun SlotContent(slot: ActionSlot) {
         }
         ActionContent(
             current,
-            Modifier.fitToSlot(slot, distance, current, previous != null, stale),
+            Modifier.fitToSlot(slot, distance, current, previous != null, stale, labelRoom),
             onNeedsRoom = { slot.needsRoom = it }
         )
     }
@@ -611,12 +629,15 @@ private fun Modifier.fitToSlot(
     distance: Float,
     shown: SideAction,
     hasPrevious: Boolean,
-    stale: () -> Boolean
+    stale: () -> Boolean,
+    labelRoom: Int
 ) = layout { measurable, constraints ->
     // A stale label (see SlotContent) belongs to the old layout: keep its natural width rather than
     // ellipsizing it to the new one for a frame.
     val maxWidth = if (stale()) Constraints.Infinity else slot.contentMaxWidth.coerceAtLeast(0)
-    val placeable = measurable.measure(Constraints(maxWidth = maxWidth, maxHeight = constraints.maxHeight))
+    val placeable = measurable.measure(
+        Constraints(maxWidth = maxWidth, maxHeight = maxOf(constraints.maxHeight, labelRoom))
+    )
     val w = constraints.maxWidth
     layout(w, placeable.height) {
         placeable.placeWithLayer((w - placeable.width) / 2, 0) {

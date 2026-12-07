@@ -13,7 +13,11 @@
   temporarily takes the tall height even on a keypad; a label is judged against the keypad height,
   so growing the bar cannot make it shrink back in a loop. The Options bar and any prompt/notice
   override keep the tall height for as long as they are shown, and that outranks the touch-mode
-  signal. A bar that a touch opens no longer asks for the cursor either: a focus request enters
+  signal. The transition itself is cheap: the canvas publishes the animated height as a `State`
+  instead of a `Dp` and the page reserves the target band, so growing reserves at once and
+  shrinking keeps the old band until the bar is down — a mode flip lays the page out twice, not
+  once per frame, and 250 ms of bar growth re-lays out the bar alone (its labels are measured
+  against the tall bar, so the text is shaped once). A bar that a touch opens no longer asks for the cursor either: a focus request enters
   Compose's keyboard input mode, which leaves Android's touch mode and flipped the whole app —
   the header's Options button vanished and the bar shrank under the finger that had just opened
   a prompt. The first key press now moves focus into such a bar instead. Apps can pass `adaptiveActionBar = false` to

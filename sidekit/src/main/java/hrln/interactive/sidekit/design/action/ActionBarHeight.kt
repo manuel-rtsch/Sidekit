@@ -1,5 +1,6 @@
 package hrln.interactive.sidekit.design.action
 
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -25,9 +26,21 @@ val ActionBarHeightKeypad = 80.dp
  * The default is the touch height, so a preview or a test that draws the bar outside the canvas
  * gets the roomier of the two. Inside the canvas the value follows [android.view.View.isInTouchMode]
  * and flips in the same frame as the input that changed it, like the header's Options button.
- * The canvas animates between the two heights, so the value can sit between them for a moment.
+ *
+ * This is the *reserved* height, not the animated one: a grow reserves the tall band at once, a
+ * shrink keeps the band until the bar has finished shrinking, so the page is laid out twice per
+ * mode flip instead of once per animation frame. Only [ActionBarHost] reads the frame-by-frame
+ * value, through [LocalActionBarVisibleHeight].
  */
 val LocalActionBarHeight = compositionLocalOf { ActionBarHeightTouch }
+
+/**
+ * The bar's height while it animates towards [LocalActionBarHeight]. Published as a [State] rather
+ * than a `Dp` so reading it costs only the bar's own composition; the canvas, the screens and the
+ * scaffold never subscribe to it, and a 250 ms transition therefore does not re-run them per frame.
+ * `null` (the default) means "not inside a canvas": use [LocalActionBarHeight].
+ */
+val LocalActionBarVisibleHeight = compositionLocalOf<State<Dp>?> { null }
 
 /**
  * The height the canvas animates towards. Touch and an app that turned adaptivity off always get

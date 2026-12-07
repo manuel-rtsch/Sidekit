@@ -2,7 +2,8 @@ package hrln.interactive.sidekit.design.canvas
 
 import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import hrln.interactive.sidekit.design.action.ActionBarHeightTouch
 import hrln.interactive.sidekit.design.action.ActionBarHost
@@ -48,6 +51,7 @@ import hrln.interactive.sidekit.design.action.ActionTone
 import hrln.interactive.sidekit.design.action.ChromeState
 import hrln.interactive.sidekit.design.action.HeaderHost
 import hrln.interactive.sidekit.design.action.LocalActionBarHeight
+import hrln.interactive.sidekit.design.action.LocalActionBarVisibleHeight
 import hrln.interactive.sidekit.design.action.LocalActionBarRoom
 import hrln.interactive.sidekit.design.action.LocalTouchMode
 import hrln.interactive.sidekit.design.action.actionBarTarget
@@ -157,7 +161,18 @@ fun SidekitCanvas(
             } else {
                 actionBarTarget(touch, adaptiveActionBar, needsRoom)
             }
-            val actionBarHeight by animateDpAsState(targetHeight, SidekitMotion.barHeight, label = "actionBarHeight")
+            // The bar animates; the page does not. A grow reserves the tall band at once and a
+            // shrink keeps the short band's predecessor until the bar has finished, so the body is
+            // laid out at most twice per mode flip instead of on every frame of the transition.
+            // The frame-by-frame value is published as a State through
+            // [LocalActionBarVisibleHeight], so only the bar subscribes to it.
+            val visibleHeight = remember { Animatable(targetHeight, Dp.VectorConverter) }
+            LaunchedEffect(targetHeight) { visibleHeight.animateTo(targetHeight, SidekitMotion.barHeight) }
+            val visible = remember(visibleHeight) { visibleHeight.asState() }
+            val animating = visibleHeight.isRunning
+            var settled by remember { mutableStateOf(targetHeight) }
+            SideEffect { if (!animating) settled = targetHeight }
+            val actionBarHeight = maxOf(targetHeight, settled)
             val room = remember(roomRequests) {
                 object : ActionBarRoom {
                     override fun request(key: Any, needsRoom: Boolean) {
@@ -228,6 +243,7 @@ fun SidekitCanvas(
                     LocalHeaderOptionsInset provides optionsInset,
                     LocalTextEntryHost provides textEntry,
                     LocalActionBarHeight provides actionBarHeight,
+                    LocalActionBarVisibleHeight provides visible,
                     LocalActionBarRoom provides room
                 ) {
                     Box(
