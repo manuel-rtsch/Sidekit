@@ -106,11 +106,14 @@ fun SidekitItem(
         ) {
             leading?.invoke(this)
             if (icon != null) SidekitIconImage(icon)
-            SidekitText(title, textDecoration = titleDecoration)
+            // A trailing value ("On", "Off", a bitrate) keeps its slot; the title yields and
+            // ellipsises when the row is too narrow, instead of pushing the value out of the row.
+            val titleModifier = if (secondaryToEnd && secondary != null) Modifier.weight(1f) else Modifier
+            SidekitText(title, titleModifier, textDecoration = titleDecoration)
             if (secondary != null) {
                 SidekitText(
                     secondary,
-                    Modifier.weight(1f),
+                    if (secondaryToEnd) Modifier else Modifier.weight(1f),
                     color = SidekitTheme.colors.surfaceA6,
                     textAlign = if (secondaryToEnd) TextAlign.End else null
                 )
@@ -162,11 +165,17 @@ fun SidekitCompactItem(
         ) {
             leading?.invoke(this)
             if (icon != null) SidekitIconImage(icon)
-            SidekitText(title, style = SidekitTheme.typography.bodySmall, textDecoration = titleDecoration)
+            // Compact rows end-align their value too; the title takes the remaining width.
+            // With no value, the arrow's own weight moves it to the edge instead.
+            SidekitText(
+                title,
+                if (secondary != null) Modifier.weight(1f) else Modifier,
+                style = SidekitTheme.typography.bodySmall,
+                textDecoration = titleDecoration
+            )
             if (secondary != null) {
                 SidekitText(
                     secondary,
-                    Modifier.weight(1f),
                     style = SidekitTheme.typography.small,
                     color = LocalSidekitContentColor.current.copy(alpha = 0.82f),
                     textAlign = TextAlign.End
