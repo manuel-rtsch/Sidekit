@@ -125,6 +125,10 @@ import kotlinx.coroutines.delay
  *   the composing highlight, because a suggested word would be a guess about a secret that the
  *   field is supposed to conceal, and it is always single-line. Pair it with
  *   `KeyboardType.Password` for the password keyboard.
+ * @param autoFocus focus the field as the screen opens, without the user reaching it first.
+ * @param startTypingOnFocus let that focus also start typing: the keypad session and its strip are
+ *   published with it. Off leaves the field focused but quiet, so a screen can put the cursor on an
+ *   editable title while the keypad still walks the rows; a typed key or a tap then starts the strip.
  * @param imeAction the keyboard's action key. Null keeps the historical derivation: `Done` when
  *   [onDone] is set, `Default` otherwise.
  * @param onNext runs when the action key is `Next`; the caller moves the focus and the keyboard
@@ -148,6 +152,7 @@ fun SidekitTextField(
     singleLine: Boolean = false,
     onDone: (() -> Unit)? = null,
     autoFocus: Boolean = false,
+    startTypingOnFocus: Boolean = true,
     trailingTypingAction: SideAction? = null,
     onKeypadFocus: (() -> Unit)? = null,
     dictation: Boolean = true,
@@ -174,6 +179,10 @@ fun SidekitTextField(
     // (Android focuses the first focusable when the owner loses focus), so remember the intent:
     // the next keypad key or a tap in the field opens the strip again.
     var typingDismissed by remember { mutableStateOf(false) }
+    // A field can own the focus without owning the keypad yet: the cursor is on it, the screen's
+    // own actions stay in the bar, and the first typed key or a tap starts the strip. A field that
+    // starts typing on focus is already there.
+    var typingStarted by remember(startTypingOnFocus) { mutableStateOf(startTypingOnFocus) }
     if (autoFocus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
     // Where the field goes when the keypad asks to get out of it: the nearest control that way, or
     // nowhere when the screen has none, which is still better than staying in the field.
@@ -188,7 +197,10 @@ fun SidekitTextField(
                 TextFieldT9Buffer(state),
                 scope,
                 onEscape = { leaveFromKeypad() },
-                onTyping = { typingDismissed = false }
+                onTyping = {
+                    typingDismissed = false
+                    typingStarted = true
+                }
             )
         }
     }
@@ -265,6 +277,8 @@ fun SidekitTextField(
         if (!focused && !barFocused && keypad?.session === session) {
             session?.finish()
             keypad?.session = null
+            // The next visit starts as this one did: a quiet field stays quiet until typed in.
+            typingStarted = startTypingOnFocus
         }
     }
     // The module was swapped mid-edit: put the virtual keyboard away for a keypad with letters,
@@ -323,7 +337,7 @@ fun SidekitTextField(
     // the screen behind it has already given up its own bar to it.
     val imeVisible = LocalImeVisible.current ?: WindowInsets.isImeVisible
     // The strip exists only where the keypad types and the platform keyboard is not the input.
-    val stripShown = !typingDismissed && t9 && keypad != null && session != null && !imeVisible
+    val stripShown = !typingDismissed && typingStarted && t9 && keypad != null && session != null && !imeVisible
     val typingOwner = focused || (barFocused && keypad?.session === session)
     if (stripShown && typingOwner) {
         PublishActionOverride(
@@ -378,6 +392,9 @@ fun SidekitTextField(
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 typingDismissed = false
+                // A tap is an explicit visit to the field: open its strip even when focus alone
+                // was asked to stay quiet.
+                typingStarted = true
             }
         }
         .onFocusChanged { f ->
@@ -556,6 +573,7 @@ fun SidekitTextField(
     singleLine: Boolean = false,
     onDone: (() -> Unit)? = null,
     autoFocus: Boolean = false,
+    startTypingOnFocus: Boolean = true,
     dictation: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
     autoCorrectEnabled: Boolean? = null,
@@ -584,6 +602,7 @@ fun SidekitTextField(
         singleLine = singleLine,
         onDone = onDone,
         autoFocus = autoFocus,
+        startTypingOnFocus = startTypingOnFocus,
         dictation = dictation,
         keyboardType = keyboardType,
         autoCorrectEnabled = autoCorrectEnabled,

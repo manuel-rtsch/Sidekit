@@ -1,5 +1,6 @@
 package hrln.interactive.sidekit.design.components
 
+import android.view.KeyEvent
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,6 +145,41 @@ class SidekitTextFieldTest {
         showTypingBar(imeVisible = true)
         compose.onNode(hasSetTextAction()).assertIsFocused()
         compose.onNodeWithText("Done").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a quiet auto-focused field keeps its strip closed until a key is typed`() {
+        lateinit var keypad: Keypad
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            keypad = remember { Keypad.forTesting(scope, T9Words.parse("hello\nhelp"), KeypadModule.T9) }
+            SidekitCanvas(keypad = keypad) {
+                SidekitTheme {
+                    SidekitTextField(
+                        rememberTextFieldState("Late Night Drive"),
+                        singleLine = true,
+                        autoFocus = true,
+                        // The editor opens on the title without taking the keypad for typing.
+                        startTypingOnFocus = false
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText("Done").assertDoesNotExist()
+
+        val down = KeyEvent(1_000, 1_000, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_2, 0)
+        val up = KeyEvent(1_000, 1_000, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_2, 0)
+        compose.runOnIdle {
+            keypad.dispatch(down)
+            keypad.dispatch(up)
+        }
+        compose.waitForIdle()
+
+        // The first typed key opens the field's strip over the screen's own bar.
+        compose.onNodeWithText("Done").assertExists()
     }
 
     @Test

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -205,12 +206,19 @@ fun SidekitItemRow(modifier: Modifier = Modifier, content: @Composable RowScope.
     )
 }
 
-/** Free-height item surface with the standard 30 inset (note body, message bubbles, info cards). */
+/**
+ * Free-height item surface with the standard 30 inset (note body, message bubbles, info cards).
+ *
+ * [contentPadding] lets a dense card trim that inset — a form field with a caption and one line of
+ * text does not need the full item height around it — while every other caller keeps the measured
+ * item inset.
+ */
 @Composable
 fun SidekitCard(
     modifier: Modifier = Modifier,
     color: Color = SidekitTheme.colors.surfaceA3,
     onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(SidekitTheme.spacing.itemPadding),
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
@@ -218,7 +226,7 @@ fun SidekitCard(
             .clip(SidekitTheme.shapes.item)
             .background(color)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(SidekitTheme.spacing.itemPadding),
+            .padding(contentPadding),
         content = {
             CompositionLocalProvider(LocalSidekitContentColor provides SidekitTheme.colors.contentColorFor(color)) { content() }
         }
