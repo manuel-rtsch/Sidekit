@@ -20,7 +20,6 @@ object SidekitConfigCodec {
     const val KEY_CAPABILITIES = "capabilities"
     const val KEY_SETUP_COMPLETE = "meta.setupComplete"
     const val KEY_CASE_COLOUR = "theme.caseColour"
-    const val KEY_COMPACT_LAYOUT = "theme.compactLayout"
     const val KEY_INPUT_MODE = "input.mode"
     const val KEY_KEYPAD_MODULE = "input.module"
     const val KEY_CUSTOM_MODULE = "input.customModule"
@@ -54,7 +53,6 @@ object SidekitConfigCodec {
         putStringArray(KEY_CAPABILITIES, config.capabilities.toTypedArray())
         putBoolean(KEY_SETUP_COMPLETE, config.setupComplete)
         config.caseColour?.let { putString(KEY_CASE_COLOUR, it) }
-        putBoolean(KEY_COMPACT_LAYOUT, config.compactLayout)
         putString(KEY_INPUT_MODE, config.inputMode)
         config.keypadModule?.let { putString(KEY_KEYPAD_MODULE, it) }
         config.customModule?.let { putString(KEY_CUSTOM_MODULE, it) }
@@ -77,7 +75,6 @@ object SidekitConfigCodec {
             capabilities = bundle.capabilities(),
             setupComplete = bundle?.getBoolean(KEY_SETUP_COMPLETE, false) ?: false,
             caseColour = bundle?.getString(KEY_CASE_COLOUR),
-            compactLayout = bundle?.getBoolean(KEY_COMPACT_LAYOUT, false) ?: false,
             inputMode = bundle?.getString(KEY_INPUT_MODE) ?: T9Mode.MultiTap.name,
             keypadModule = bundle?.getString(KEY_KEYPAD_MODULE),
             customModule = bundle?.getString(KEY_CUSTOM_MODULE),

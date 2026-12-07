@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import hrln.interactive.sidekit.design.action.HeaderSpec
+import hrln.interactive.sidekit.design.action.LocalActionBarHeight
 import hrln.interactive.sidekit.design.action.LocalChrome
 import hrln.interactive.sidekit.design.action.LocalHeaderOptionsInset
 import hrln.interactive.sidekit.design.action.PublishChrome
@@ -34,9 +35,9 @@ import hrln.interactive.sidekit.design.motion.LocalBodyEntrance
 import hrln.interactive.sidekit.design.theme.SidekitTheme
 
 /**
- * Header frame (62:898): 460 x 103, title inset 30/30. Drawn by the shared title host; screens
- * use it directly only for a custom header. The spacing token `headerPaddingTop` shortens it
- * (with `headerHeight`) in compact mode.
+ * Header frame (62:898), trimmed to one title line: 460 x 65 with a 4 dp inset. Drawn by the
+ * shared title host; screens use it directly only for a custom header. The spacing tokens
+ * `headerPaddingTop` and `headerHeight` carry the size.
  */
 @Composable
 fun SidekitHeader(
@@ -145,7 +146,9 @@ fun SidekitScaffold(
                     }
             ) {
                 val hasBar = actions.isNotEmpty() || trailingActions.isNotEmpty()
-                val bottom = if (hasBar) spacing.actionBarHeight + spacing.pageGap + spacing.pagePadding else spacing.pagePadding
+                // The band the bar occupies: its own height, the gap that separates it from the
+                // body, and the page padding under it. The bar height follows the input mode.
+                val bottom = if (hasBar) LocalActionBarHeight.current + spacing.pageGap + spacing.pagePadding else spacing.pagePadding
                 CompositionLocalProvider(LocalBodyEntrance provides entrance) {
                     content(PaddingValues(bottom = bottom))
                 }

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- **The action bar follows the input mode.** A finger needs a bigger target than a D-pad, so the
+  bar is 100 dp tall in touch mode and 80 dp with the keypad, which gives the body a row back.
+  The canvas chooses the height from the window's touch state in the same frame as the header's
+  Options button appears or goes, and publishes it as `LocalActionBarHeight`; `SidekitScaffold`
+  reserves the matching band (120 dp touch, 100 dp keypad). Screens that measured the chrome
+  themselves should read the local instead of `SidekitSpacing.actionBarHeight`.
+- **The bar height adapts, and can be turned off.** Both changes are animated with a 250 ms
+  decelerating tween, so a mode flip does not make the page jump. A bar whose label needs two rows
+  temporarily takes the tall height even on a keypad; a label is judged against the keypad height,
+  so growing the bar cannot make it shrink back in a loop. The Options bar and any prompt/notice
+  override keep the tall height for as long as they are shown, and that outranks the touch-mode
+  signal. A bar that a touch opens no longer asks for the cursor either: a focus request enters
+  Compose's keyboard input mode, which leaves Android's touch mode and flipped the whole app —
+  the header's Options button vanished and the bar shrank under the finger that had just opened
+  a prompt. The first key press now moves focus into such a bar instead. Apps can pass `adaptiveActionBar = false` to
+  `SidekitCanvas`/`SidekitAppHost`, or override `SidekitActivity.adaptiveActionBar()` to read their
+  own setting — which is what Sidetrack's *Bar height* row does, on by default.
+- **The one-line header is the only header.** The measured two-line frame is replaced by the
+  former compact one: a 4 dp inset and a 65 dp header. Nothing shrinks the chrome per app any
+  more, so the *Compact layout* setting and its `theme.compactLayout` contract key are gone.
+  `SidekitSpacing.Compact` and `SidekitSpacing.actionBarHeight` stay as deprecated aliases so
+  existing call sites compile; the bar token reports the touch height and no longer drives the
+  bar.
 ## v1.14.0 — 2026-12-04
 
 - **A host can sequence the focus scroll itself.** `SidekitList(focusScroll = false)` provides a

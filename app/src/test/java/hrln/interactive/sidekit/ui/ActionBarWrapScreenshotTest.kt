@@ -1,18 +1,27 @@
 package hrln.interactive.sidekit.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import hrln.interactive.sidekit.design.action.ActionBarHeightKeypad
+import hrln.interactive.sidekit.design.action.ActionBarHeightTouch
+import hrln.interactive.sidekit.design.action.LocalActionBarHeight
+import hrln.interactive.sidekit.design.action.LocalTouchMode
 import hrln.interactive.sidekit.design.action.SideAction
 import hrln.interactive.sidekit.design.canvas.SidekitCanvas
 import hrln.interactive.sidekit.design.components.SidekitScaffold
 import hrln.interactive.sidekit.design.icons.SidekitIcon
 import hrln.interactive.sidekit.design.theme.SidekitSpacing
 import hrln.interactive.sidekit.design.theme.SidekitTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +80,83 @@ class ActionBarWrapScreenshotTest {
                 SideAction("b", "Clear cache") {}
             )
         ) {}
+    }
+
+    /**
+     * The harness runs in keypad mode, so an adaptive bar starts at [ActionBarHeightKeypad]. A label
+     * that needs two rows asks for the tall bar back: the extra width and leading are what keep the
+     * label at its designed size instead of shrinking it into the short bar.
+     */
+    @Test fun wrappedLabelGrowsTheKeypadBar() {
+        var height = 0.dp
+        compose.setContent {
+            SidekitTheme {
+                CompositionLocalProvider(LocalTouchMode provides false) {
+                    SidekitCanvas {
+                        SidekitScaffold(
+                            title = "Wrapped",
+                        actions = listOf(
+                                SideAction("a", "Open notification settings", SidekitIcon.Settings) {},
+                                SideAction("b", "Mark as unread") {}
+                            )
+                        ) {
+                            height = LocalActionBarHeight.current
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(
+            "a wrapped label should grow the keypad bar to the touch height, was $height",
+            height > ActionBarHeightKeypad + 10.dp
+        )
+        compose.onRoot().captureRoboImage("screenshots/action_bar_wrapped_keypad.png")
+    }
+
+    /** One-line labels leave the keypad bar short; adaptivity is what buys the body its row back. */
+    @Test fun oneLineLabelsKeepTheKeypadBarShort() {
+        var height = 0.dp
+        compose.setContent {
+            SidekitTheme {
+                CompositionLocalProvider(LocalTouchMode provides false) {
+                    SidekitCanvas {
+                        SidekitScaffold(
+                            title = "Short",
+                        actions = listOf(
+                                SideAction("a", "Undo") {},
+                                SideAction("b", "Dismiss") {}
+                            )
+                        ) {
+                            height = LocalActionBarHeight.current
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(ActionBarHeightKeypad, height)
+    }
+
+    /** Turning adaptivity off keeps the finger-sized bar on a keypad, whatever the labels do. */
+    @Test fun optOutKeepsTheKeypadBarTall() {
+        var height = 0.dp
+        compose.setContent {
+            SidekitTheme {
+                CompositionLocalProvider(LocalTouchMode provides false) {
+                    SidekitCanvas(adaptiveActionBar = false) {
+                        SidekitScaffold(
+                            title = "Fixed",
+                            actions = listOf(SideAction("a", "Undo") {}, SideAction("b", "Dismiss") {})
+                        ) {
+                            height = LocalActionBarHeight.current
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(ActionBarHeightTouch, height)
     }
 
     /** Two lines must still fit the shorter compact bar (100 dp). */

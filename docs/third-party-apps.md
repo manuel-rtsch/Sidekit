@@ -209,7 +209,6 @@ Expose only what a Sidekit-native app needs to render and type correctly.
 | `capabilities` | String[] | computed | e.g. `theme`, `keypad`, `input` |
 | `meta.setupComplete` | Bool | `sidekit_settings` | Clients can choose defaults |
 | `theme.caseColour` | String? | `case_colour` | `CaseColour` name; `null` means original blue |
-| `theme.compactLayout` | Bool | `compact_layout` | |
 | `input.mode` | String | `input_mode` | `T9Mode` name |
 | `input.module` | String | `sidekit_keypad.module` | `KeypadModule` name |
 | `input.customModule` | String? | `sidekit_keypad.custom_module` | Active custom mapping |
@@ -265,7 +264,7 @@ object SidekitConfigClient {
 - Move `CaseColour` from `apps/settings/CaseColourScreen.kt:26` into `:sidekit`
   (`design/theme/CaseColour.kt`). It only depends on `SidekitColors` and `lerp`.
 - Add to the SDK:
-  - `SidekitThemeConfig(caseColour, compact)`
+  - `SidekitThemeConfig(caseColour)`
   - `SidekitThemeStore` with local (`SharedPreferences`) and host-backed (read-only)
     implementations
   - `rememberSidekitThemeConfig(store)`
@@ -460,7 +459,7 @@ Live status is tracked in the §0 checklist.
 
 A separate test APK must be able to:
 
-- Read Sidekit's case colour, compact layout, input mode, keypad module, custom module,
+- Read Sidekit's case colour, input mode, keypad module, custom module,
   and keypad profiles without any Sidekit code in its process.
 - Receive a change notification when Sidekit settings change.
 - Read nothing from credentials, mail, banking, SMS, hidden apps, or home order.

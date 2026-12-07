@@ -68,7 +68,12 @@ abstract class SidekitActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
         }
         setContent {
-            SidekitAppHost(store = themeStore, chrome = chrome, keypad = keypad) {
+            SidekitAppHost(
+                store = themeStore,
+                chrome = chrome,
+                keypad = keypad,
+                adaptiveActionBar = adaptiveActionBar()
+            ) {
                 SidekitContent()
             }
         }
@@ -80,6 +85,14 @@ abstract class SidekitActivity : ComponentActivity() {
 
     /** App-specific startup, before the shared content is composed. */
     protected open fun onSidekitCreate(savedInstanceState: Bundle?) {}
+
+    /**
+     * Whether the action bar may shrink for the keypad and grow for a wrapped label. On by
+     * default; an app that offers the choice overrides this and reads its own setting (a
+     * `@Composable` override recomposes when the setting changes).
+     */
+    @Composable
+    protected open fun adaptiveActionBar(): Boolean = true
 
     /** The screens of the app. The theme, canvas and keypad are provided by the shell. */
     @Composable

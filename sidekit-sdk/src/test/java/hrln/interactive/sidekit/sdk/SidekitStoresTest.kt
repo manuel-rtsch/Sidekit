@@ -33,10 +33,9 @@ class SidekitStoresTest {
     }
 
     @Test fun hostThemeFollowsTheHostSnapshot() {
-        val source = StaticSidekitConfigSource(SidekitConfig(caseColour = "Lime", compactLayout = true))
+        val source = StaticSidekitConfigSource(SidekitConfig(caseColour = "Lime"))
         val theme = HostSidekitThemeStore(source).read()
         assertEquals(CaseColour.Lime, theme.caseColour)
-        assertTrue(theme.compact)
     }
 
     @Test fun hostStoresIgnoreCapabilitiesTheHostDidNotAdvertise() {
@@ -44,7 +43,6 @@ class SidekitStoresTest {
             SidekitConfig(
                 capabilities = emptyList(),
                 caseColour = "Lime",
-                compactLayout = true,
                 keypadModule = KeypadModule.T9.name,
                 profiles = mapOf(KeypadModule.T9.name to mapOf(131 to PhysicalKey("Keypad", 131)))
             )

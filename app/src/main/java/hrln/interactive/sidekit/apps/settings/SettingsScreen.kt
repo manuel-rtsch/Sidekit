@@ -79,7 +79,6 @@ internal fun SettingsHome(onHome: () -> Unit, onAbout: () -> Unit, onCaseColour:
         }
     }
     val listLayout = remember(revision) { prefs.listLayout }
-    val compactLayout = remember(revision) { prefs.compactLayout }
     val list = rememberLazyListState()
     val actions = withNotice(message, { message = null }, listOf(SideAction.back("home", stringResource(R.string.settings_home), onHome)))
     SidekitScaffold(stringResource(R.string.settings_title), actions = actions) { padding ->
@@ -91,20 +90,13 @@ internal fun SettingsHome(onHome: () -> Unit, onAbout: () -> Unit, onCaseColour:
                     revision++
                 })
             }
-            // Shorter header and action bar on every screen: more room for the body.
-            item {
-                SidekitItem(stringResource(R.string.settings_compact_layout), Modifier.height(CompactRowHeight).listFade(list, 1), secondary = stringResource(if (compactLayout) R.string.settings_on else R.string.settings_off), secondaryToEnd = true, onClick = {
-                    prefs.compactLayout = !prefs.compactLayout
-                    revision++
-                })
-            }
             // Opens a floating system dialog rather than a Sidekit page, so it stays a compact row.
-            item { SidekitItem(stringResource(R.string.settings_home_app), Modifier.height(CompactRowHeight).listFade(list, 2), secondary = if (home) "Sidekit" else stringResource(R.string.settings_choose), secondaryToEnd = true, onClick = { open(Settings.ACTION_HOME_SETTINGS) }) }
+            item { SidekitItem(stringResource(R.string.settings_home_app), Modifier.height(CompactRowHeight).listFade(list, 1), secondary = if (home) "Sidekit" else stringResource(R.string.settings_choose), secondaryToEnd = true, onClick = { open(Settings.ACTION_HOME_SETTINGS) }) }
             // Everything below opens another page: full-height rows with a link arrow.
-            item { SidekitItem(stringResource(R.string.settings_arrange_apps), Modifier.listFade(list, 3), showLinkArrow = true, onClick = onArrange) }
-            item { SidekitItem(stringResource(R.string.settings_case_colour), Modifier.listFade(list, 4), secondary = caseColour?.displayLabel() ?: stringResource(R.string.settings_original_blue), showLinkArrow = true, onClick = onCaseColour) }
+            item { SidekitItem(stringResource(R.string.settings_arrange_apps), Modifier.listFade(list, 2), showLinkArrow = true, onClick = onArrange) }
+            item { SidekitItem(stringResource(R.string.settings_case_colour), Modifier.listFade(list, 3), secondary = caseColour?.displayLabel() ?: stringResource(R.string.settings_original_blue), showLinkArrow = true, onClick = onCaseColour) }
             // All keypad preferences live together on the Keyboard page, with a separate key guide.
-            item { SidekitItem(stringResource(R.string.settings_keyboard), Modifier.listFade(list, 5), showLinkArrow = true, onClick = onKeyboard) }
+            item { SidekitItem(stringResource(R.string.settings_keyboard), Modifier.listFade(list, 4), showLinkArrow = true, onClick = onKeyboard) }
             item { SidekitItem(stringResource(R.string.language_title), secondary = languageSummary(), showLinkArrow = true, onClick = onLanguage) }
             item { SidekitItem(stringResource(R.string.settings_hide_apps), showLinkArrow = true, onClick = onHiddenApps) }
             // Device settings live on their own page, so this screen stays Sidekit's own settings.

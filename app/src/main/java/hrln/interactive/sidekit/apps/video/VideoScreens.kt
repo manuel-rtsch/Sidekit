@@ -58,6 +58,7 @@ import hrln.interactive.sidekit.apps.media.PermissionRationale
 import hrln.interactive.sidekit.apps.media.formatDuration
 import hrln.interactive.sidekit.design.action.ActionMotion
 import hrln.interactive.sidekit.design.action.ActionTone
+import hrln.interactive.sidekit.design.action.LocalActionBarHeight
 import hrln.interactive.sidekit.design.action.PublishChrome
 import hrln.interactive.sidekit.design.action.SideAction
 import hrln.interactive.sidekit.design.components.SidekitItem
@@ -251,7 +252,7 @@ fun VideoPlayerScreen(player: VideoPlayer, onBack: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = SidekitTheme.spacing.pagePadding)
-                .padding(bottom = SidekitTheme.spacing.pagePadding * 2 + SidekitTheme.spacing.actionBarHeight)
+                .padding(bottom = SidekitTheme.spacing.pagePadding * 2 + LocalActionBarHeight.current)
         )
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

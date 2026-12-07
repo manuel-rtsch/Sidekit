@@ -196,7 +196,8 @@ class KeypadMappingUiTest {
         var opened = 0
         show { SettingsHome({}, {}, onKeyboard = { opened++ }) }
         compose.onRoot().captureRoboImage("screenshots/keyboard_settings_home.png")
-        compose.onNode(hasScrollAction()).performScrollToIndex(5)
+        // Row indices shift as the page gains and loses settings, so scroll to the row itself.
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Keyboard"))
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Keyboard").assertIsDisplayed()
         // The old separate keypad rows are gone: one entry leads to the Keyboard page.

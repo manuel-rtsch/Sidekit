@@ -6,7 +6,6 @@ import hrln.interactive.sidekit.design.action.ChromeState
 import hrln.interactive.sidekit.design.canvas.SidekitCanvas
 import hrln.interactive.sidekit.design.input.Keypad
 import hrln.interactive.sidekit.design.theme.SidekitColors
-import hrln.interactive.sidekit.design.theme.SidekitSpacing
 import hrln.interactive.sidekit.design.theme.SidekitTheme
 import hrln.interactive.sidekit.sdk.theme.SidekitThemeStore
 import hrln.interactive.sidekit.sdk.theme.rememberSidekitThemeConfig
@@ -22,16 +21,14 @@ fun SidekitAppHost(
     store: SidekitThemeStore,
     chrome: ChromeState = remember { ChromeState() },
     keypad: Keypad? = null,
+    /** Whether the action bar may shrink for the keypad. Apps can expose this as a setting. */
+    adaptiveActionBar: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val config = rememberSidekitThemeConfig(store)
-    val spacing = remember(config.compact) {
-        if (config.compact) SidekitSpacing.Compact else SidekitSpacing()
-    }
-    SidekitTheme(
-        colors = config.caseColour?.palette() ?: SidekitColors(),
-        spacing = spacing
-    ) {
-        SidekitCanvas(chrome = chrome, keypad = keypad) { content() }
+    // The chrome is the same size on every install now: the header is one title line and the
+    // action bar follows the input mode inside the canvas, not a theme choice.
+    SidekitTheme(colors = config.caseColour?.palette() ?: SidekitColors()) {
+        SidekitCanvas(chrome = chrome, keypad = keypad, adaptiveActionBar = adaptiveActionBar) { content() }
     }
 }

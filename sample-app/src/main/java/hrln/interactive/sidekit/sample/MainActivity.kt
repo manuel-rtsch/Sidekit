@@ -54,10 +54,6 @@ class MainActivity : SidekitActivity() {
                 style = SidekitTheme.typography.body.copy(color = SidekitTheme.colors.light)
             )
             BasicText(
-                "Compact layout: ${if (theme.compact) "on" else "off"}",
-                style = SidekitTheme.typography.body.copy(color = SidekitTheme.colors.light)
-            )
-            BasicText(
                 "Contract schema: ${config?.schema ?: SidekitContract.SCHEMA_VERSION}",
                 style = SidekitTheme.typography.body.copy(color = SidekitTheme.colors.light)
             )

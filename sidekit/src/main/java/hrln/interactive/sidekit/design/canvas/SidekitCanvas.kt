@@ -2,6 +2,7 @@ package hrln.interactive.sidekit.design.canvas
 
 import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +20,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,10 +41,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import hrln.interactive.sidekit.design.action.ActionBarHeightTouch
 import hrln.interactive.sidekit.design.action.ActionBarHost
+import hrln.interactive.sidekit.design.action.ActionBarRoom
 import hrln.interactive.sidekit.design.action.ActionTone
 import hrln.interactive.sidekit.design.action.ChromeState
 import hrln.interactive.sidekit.design.action.HeaderHost
+import hrln.interactive.sidekit.design.action.LocalActionBarHeight
+import hrln.interactive.sidekit.design.action.LocalActionBarRoom
+import hrln.interactive.sidekit.design.action.LocalTouchMode
+import hrln.interactive.sidekit.design.action.actionBarTarget
 import hrln.interactive.sidekit.design.action.LocalChrome
 import hrln.interactive.sidekit.design.action.LocalHeaderOptionsInset
 import hrln.interactive.sidekit.design.action.headerOptionsInset
@@ -51,6 +60,7 @@ import hrln.interactive.sidekit.design.components.TextEntryHostState
 import hrln.interactive.sidekit.design.components.TextEntryOverlay
 import hrln.interactive.sidekit.design.input.Keypad
 import hrln.interactive.sidekit.design.input.LocalKeypad
+import hrln.interactive.sidekit.design.motion.SidekitMotion
 import hrln.interactive.sidekit.design.theme.SidekitTheme
 import kotlinx.coroutines.delay
 
@@ -103,6 +113,8 @@ fun SidekitCanvas(
     modifier: Modifier = Modifier,
     chrome: ChromeState = remember { ChromeState() },
     keypad: Keypad? = null,
+    /** Whether the bar may shrink for the keypad. Apps expose this as a layout setting. */
+    adaptiveActionBar: Boolean = true,
     content: @Composable () -> Unit
 ) {
     BoxWithConstraints(
@@ -125,6 +137,34 @@ fun SidekitCanvas(
             // body drawn in that band reserve it so neither runs under the button, and both get the
             // width back as soon as a keypad press takes the button away.
             val optionsInset = headerOptionsInset(touchMode.value, chrome.hasOptions, SidekitTheme.spacing)
+            // The bar follows the input that will press it: finger-sized on touch, shorter on a
+            // keypad, where the D-pad reaches it without aiming. A bar whose label wraps asks for
+            // the taller height for as long as it needs it (see ActionBarRoom), and the change is
+            // animated so a mode flip does not make the page jump. The body reserves this plus the
+            // bar's gap and bottom padding (see Scaffold).
+            val roomRequests = remember { mutableStateMapOf<Any, Boolean>() }
+            val needsRoom = roomRequests.isNotEmpty()
+            // Tests and previews can pin the mode; the app always follows the window.
+            val touch = LocalTouchMode.current ?: touchMode.value
+            // The Options bar and a prompt/notice override are lists of labels the user reads, not
+            // the screen's own few actions, so they take the roomier height while they are shown
+            // even on a keypad. An override also outranks the touch-mode signal: focusing its first
+            // button takes the window out of touch mode, and the bar must not shrink under the
+            // finger that just opened it. A screen's own bar only grows when a label needs it,
+            // through [ActionBarRoom].
+            val targetHeight = if (chrome.optionsOpen || chrome.barIsOverride) {
+                ActionBarHeightTouch
+            } else {
+                actionBarTarget(touch, adaptiveActionBar, needsRoom)
+            }
+            val actionBarHeight by animateDpAsState(targetHeight, SidekitMotion.barHeight, label = "actionBarHeight")
+            val room = remember(roomRequests) {
+                object : ActionBarRoom {
+                    override fun request(key: Any, needsRoom: Boolean) {
+                        if (needsRoom) roomRequests[key] = true else roomRequests.remove(key)
+                    }
+                }
+            }
             // Screens that publish chrome without a scaffold (camera, video) still need an Up
             // target. The scaffold registers a better one that includes its header.
             val canvasFocus = remember { FocusRequester() }
@@ -181,9 +221,14 @@ fun SidekitCanvas(
                     .clipToBounds()
                     .background(SidekitTheme.colors.surfaceA1)
             ) {
+                // The bar height is provided around the chrome hosts too, not just the screens:
+                // both the bar that draws it and the body that reserves room for it must see the
+                // same value in the same frame.
                 CompositionLocalProvider(
                     LocalHeaderOptionsInset provides optionsInset,
-                    LocalTextEntryHost provides textEntry
+                    LocalTextEntryHost provides textEntry,
+                    LocalActionBarHeight provides actionBarHeight,
+                    LocalActionBarRoom provides room
                 ) {
                     Box(
                         Modifier
@@ -199,37 +244,37 @@ fun SidekitCanvas(
                     ) {
                         content()
                     }
-                }
-                // Back closes the options bar before it goes back a screen.
-                BackHandler(enabled = chrome.optionsOpen) { chrome.closeOptions() }
-                if (!textEntry.expanded) {
-                    HeaderHost(
-                        state = chrome,
-                        touchMode = touchMode.value,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(start = SidekitTheme.spacing.pagePadding, end = SidekitTheme.spacing.pagePadding, top = SidekitTheme.spacing.pagePadding)
-                    )
-                    ActionBarHost(
-                        state = chrome,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .imePadding()
-                            .padding(SidekitTheme.spacing.pagePadding)
-                    )
-                }
-                // The rail's main button is the screen's own main action: Sign in, Save, Create.
-                // The action bar is hidden with the rest of the screen, so the form still needs
-                // this one deliberate way out. Options (or a notice) temporarily own the bar; fall
-                // back to the field's Done rather than running one of those.
-                val primary = if (chrome.optionsOpen) {
-                    null
-                } else {
-                    chrome.bar.actions().lastOrNull {
-                        it.label != null && (it.tone == ActionTone.Primary || it.tone == ActionTone.Secondary)
+                    // Back closes the options bar before it goes back a screen.
+                    BackHandler(enabled = chrome.optionsOpen) { chrome.closeOptions() }
+                    if (!textEntry.expanded) {
+                        HeaderHost(
+                            state = chrome,
+                            touchMode = touchMode.value,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(start = SidekitTheme.spacing.pagePadding, end = SidekitTheme.spacing.pagePadding, top = SidekitTheme.spacing.pagePadding)
+                        )
+                        ActionBarHost(
+                            state = chrome,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .imePadding()
+                                .padding(SidekitTheme.spacing.pagePadding)
+                        )
                     }
+                    // The rail's main button is the screen's own main action: Sign in, Save, Create.
+                    // The action bar is hidden with the rest of the screen, so the form still needs
+                    // this one deliberate way out. Options (or a notice) temporarily own the bar; fall
+                    // back to the field's Done rather than running one of those.
+                    val primary = if (chrome.optionsOpen) {
+                        null
+                    } else {
+                        chrome.bar.actions().lastOrNull {
+                            it.label != null && (it.tone == ActionTone.Primary || it.tone == ActionTone.Secondary)
+                        }
+                    }
+                    TextEntryOverlay(textEntry, primary, Modifier.align(Alignment.TopStart))
                 }
-                TextEntryOverlay(textEntry, primary, Modifier.align(Alignment.TopStart))
             }
         }
     }
@@ -259,21 +304,29 @@ private fun rememberTouchMode(): MutableState<Boolean> {
 /**
  * Android swallows the first D-pad press after a touch: it only takes the window out of touch
  * mode. With nothing focused that press would show nothing, so when touch mode ends this focuses
- * the top item, and the first press already shows where you are. Returns the state the canvas
- * keeps up to date with whether anything inside it is focused.
+ * the top item, and the first press already shows where you are. A bar that a touch opened — a
+ * prompt or the Options list — never got the cursor (see ActionBarHost), so a keypad that takes
+ * over while one is showing lands in that bar instead of the page behind it. Returns the state the
+ * canvas keeps up to date with whether anything inside it is focused.
  */
 @Composable
 private fun revealFocusOnKeys(): MutableState<Boolean> {
     val hasFocus = remember { mutableStateOf(false) }
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
-    DisposableEffect(view) {
+    val chrome = LocalChrome.current
+    DisposableEffect(view, chrome) {
         val listener = ViewTreeObserver.OnTouchModeChangeListener { inTouchMode ->
             if (!inTouchMode && !hasFocus.value) {
                 // Post the move so an Options hold that is already focusing the action bar can
                 // land first; if it did, this fallback sees the focus and stays out of the way.
                 view.post {
-                    if (!hasFocus.value) focusManager.moveFocus(FocusDirection.Down)
+                    if (hasFocus.value) return@post
+                    if (chrome != null && (chrome.optionsOpen || chrome.barIsOverride)) {
+                        chrome.focusActionBar()
+                    } else {
+                        focusManager.moveFocus(FocusDirection.Down)
+                    }
                 }
             }
         }

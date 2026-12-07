@@ -15,8 +15,7 @@ import hrln.interactive.sidekit.sdk.config.SidekitPreferenceFiles
 
 /** The theme choices a Sidekit-native app needs to render like its host. */
 data class SidekitThemeConfig(
-    val caseColour: CaseColour? = null,
-    val compact: Boolean = false
+    val caseColour: CaseColour? = null
 )
 
 /**
@@ -33,8 +32,6 @@ interface SidekitThemeStore {
     fun write(config: SidekitThemeConfig) {}
 
     fun writeCaseColour(colour: CaseColour?) = write(read().copy(caseColour = colour))
-
-    fun writeCompact(compact: Boolean) = write(read().copy(compact = compact))
 }
 
 /**
@@ -50,13 +47,12 @@ class SharedPreferencesSidekitThemeStore(
     private val prefs = context.applicationContext.getSharedPreferences(fileName, android.content.Context.MODE_PRIVATE)
 
     override fun read(): SidekitThemeConfig = SidekitThemeConfig(
-        caseColour = CaseColour.named(prefs.getString(KEY_CASE_COLOUR, null)),
-        compact = prefs.getBoolean(KEY_COMPACT_LAYOUT, false)
+        caseColour = CaseColour.named(prefs.getString(KEY_CASE_COLOUR, null))
     )
 
     override fun observe(onChange: (SidekitThemeConfig) -> Unit): () -> Unit {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == KEY_CASE_COLOUR || key == KEY_COMPACT_LAYOUT) onChange(read())
+            if (key == null || key == KEY_CASE_COLOUR) onChange(read())
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -65,13 +61,11 @@ class SharedPreferencesSidekitThemeStore(
     override fun write(config: SidekitThemeConfig) {
         prefs.edit()
             .putString(KEY_CASE_COLOUR, config.caseColour?.name)
-            .putBoolean(KEY_COMPACT_LAYOUT, config.compact)
             .apply()
     }
 
     private companion object {
         const val KEY_CASE_COLOUR = "case_colour"
-        const val KEY_COMPACT_LAYOUT = "compact_layout"
     }
 }
 
@@ -79,7 +73,7 @@ class SharedPreferencesSidekitThemeStore(
  * Reads the theme from the installed Sidekit host.
  *
  * There is no write path: Sidekit owns its settings. When the host has not completed setup the
- * snapshot's defaults (original blue, comfortable layout) apply.
+ * snapshot's defaults (original blue) apply.
  */
 class HostSidekitThemeStore(source: SidekitConfigSource) : SidekitThemeStore {
     private val source = CachingSidekitConfigSource(source)
@@ -90,10 +84,7 @@ class HostSidekitThemeStore(source: SidekitConfigSource) : SidekitThemeStore {
 
     private fun from(config: SidekitConfig?): SidekitThemeConfig {
         val theme = config?.takeIf { it.hasCapability(SidekitContract.CAPABILITY_THEME) }
-        return SidekitThemeConfig(
-            caseColour = theme?.caseColourOrDefault(),
-            compact = theme?.compactLayout ?: false
-        )
+        return SidekitThemeConfig(caseColour = theme?.caseColourOrDefault())
     }
 }
 

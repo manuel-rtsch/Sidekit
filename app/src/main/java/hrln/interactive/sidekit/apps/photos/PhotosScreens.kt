@@ -61,6 +61,7 @@ import hrln.interactive.sidekit.apps.media.PermissionRationale
 import hrln.interactive.sidekit.apps.media.formatDuration
 import hrln.interactive.sidekit.design.action.ActionMotion
 import hrln.interactive.sidekit.design.action.ActionTone
+import hrln.interactive.sidekit.design.action.LocalActionBarHeight
 import hrln.interactive.sidekit.design.action.PublishChrome
 import hrln.interactive.sidekit.design.action.SideAction
 import hrln.interactive.sidekit.design.components.SidekitIconImage
@@ -355,7 +356,7 @@ fun PhotoViewScreen(
             val item = items.getOrNull(page) ?: return@HorizontalPager
             FullPhoto(item, onPlayVideo = { onPlayVideo(item) })
         }
-        Spacer(Modifier.height(spacing.pageGap + spacing.actionBarHeight))
+        Spacer(Modifier.height(spacing.pageGap + LocalActionBarHeight.current))
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 

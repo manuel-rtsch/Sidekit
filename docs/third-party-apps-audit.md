@@ -22,7 +22,7 @@ exported, read-only provider and the `normal` `READ_APP_CONFIG` permission.
 
 - No allowlist, signature check, or opt-out in v1.
 - No launch-only model: apps keep standalone launch and the provider stays the source of truth.
-- The contract remains narrow: theme, compact layout, input mode, keypad module, custom module,
+- The contract remains narrow: theme, input mode, keypad module, custom module,
   keypad profiles, setup state, schema, host version, and capabilities.
 - Hidden apps, home order, dock, mail/bank/SMS data, credentials, and T9 user words stay private.
 

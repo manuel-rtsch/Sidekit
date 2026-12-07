@@ -18,7 +18,6 @@ data class SidekitConfig(
     val capabilities: List<String> = SidekitContract.CAPABILITIES,
     val setupComplete: Boolean = false,
     val caseColour: String? = null,
-    val compactLayout: Boolean = false,
     val inputMode: String = T9Mode.MultiTap.name,
     val keypadModule: String? = null,
     val customModule: String? = null,

@@ -94,7 +94,6 @@ open class SidekitConfigProvider : ContentProvider() {
             capabilities = SidekitContract.CAPABILITIES,
             setupComplete = preferences.setupComplete,
             caseColour = preferences.caseColour?.name,
-            compactLayout = preferences.compactLayout,
             inputMode = preferences.inputMode.name,
             keypadModule = keypad.module()?.name,
             customModule = keypad.customModule()?.name,
@@ -147,7 +146,7 @@ open class SidekitConfigProvider : ContentProvider() {
     }
 
     private companion object {
-        val CONTRACT_SETTINGS_KEYS = setOf("setup_complete", "case_colour", "compact_layout", "input_mode")
+        val CONTRACT_SETTINGS_KEYS = setOf("setup_complete", "case_colour", "input_mode")
         val CONTRACT_KEYPAD_KEYS = setOf("module", "custom_module")
         const val CONTRACT_PROFILE_PREFIX = "profile."
     }

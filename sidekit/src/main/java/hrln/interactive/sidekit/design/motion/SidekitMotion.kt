@@ -1,8 +1,11 @@
 package hrln.interactive.sidekit.design.motion
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 
 /**
  * Shared motion specs. Specs are allocated once here and reused everywhere so animation code
@@ -24,6 +27,14 @@ object SidekitMotion {
 
     /** Bar sliding in from / out to the bottom edge when a screen gains or loses actions. */
     val enter = spring<Float>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+
+    /**
+     * The action bar growing for touch or a wrapped label and shrinking back for the keypad.
+     * A fixed 250 ms rather than a spring: the height only ever moves between two known values,
+     * so there is no fling velocity to carry and a plain tween costs less. The curve decelerates
+     * hard, which reads as the bar settling into place instead of sliding.
+     */
+    val barHeight = tween<Dp>(durationMillis = 250, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
 
     /** Press squash. Stiff so it tracks the finger. */
     val press = spring<Float>(dampingRatio = 0.6f, stiffness = 1400f)

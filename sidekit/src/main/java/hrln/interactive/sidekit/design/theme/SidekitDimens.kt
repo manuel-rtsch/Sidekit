@@ -24,28 +24,35 @@ data class SidekitSpacing(
     // Measured from components
     val itemPadding: Dp = 30.dp,
     val itemContentGap: Dp = 14.dp,
-    /** Space above the header title. The Figma frame uses [itemPadding]; compact mode trims it. */
-    val headerPaddingTop: Dp = 30.dp,
-    val headerHeight: Dp = 103.dp,
+    /** Space above the header title. One title line with a small inset above it. */
+    val headerPaddingTop: Dp = 4.dp,
+    val headerHeight: Dp = 65.dp,
     val itemHeight: Dp = 104.dp,
     /** Height of the compact list rows used by settings and file lists. */
     val compactRowHeight: Dp = 74.dp,
-    val actionBarHeight: Dp = 112.dp,
     val iconSize: Dp = 40.dp,
     val tileIconSize: Dp = 44.dp
 ) {
+    /**
+     * The action bar used to be a theme size here. It now follows the input mode, because a
+     * keypad cannot use a finger-sized button: read [hrln.interactive.sidekit.design.action.LocalActionBarHeight]
+     * in composition instead. This stays only so a screen built against the old token keeps
+     * compiling; it reports the touch height and is not what the bar draws.
+     */
+    @Deprecated(
+        "The bar height follows the input mode now; read LocalActionBarHeight in composition.",
+        ReplaceWith("LocalActionBarHeight")
+    )
+    val actionBarHeight: Dp get() = 100.dp
+
     companion object {
         /**
-         * The measured Figma sizes, except the top and bottom chrome: the header is one title
-         * line (61) with a 4 dp inset above it (24 less than the mock) and the action bar is 12
-         * shorter. Slightly tighter insets buy body space on the 480-wide display without
-         * touching the type scale. Chosen from Settings → Compact layout.
+         * Compact chrome is the only layout: the header is one title line (61) with a 4 dp inset
+         * above it, 24 less than the Figma mock. Kept as an alias so callers compiling against
+         * the old preset do not break; it is the same object as a default [SidekitSpacing].
          */
-        val Compact: SidekitSpacing = SidekitSpacing(
-            headerPaddingTop = 4.dp,
-            headerHeight = 65.dp,
-            actionBarHeight = 100.dp
-        )
+        @Deprecated("Compact layout is the default now; use SidekitSpacing().", ReplaceWith("SidekitSpacing()"))
+        val Compact: SidekitSpacing = SidekitSpacing()
     }
 }
 

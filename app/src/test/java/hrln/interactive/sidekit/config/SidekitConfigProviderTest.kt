@@ -55,7 +55,6 @@ class SidekitConfigProviderTest {
         val preferences = SidekitPreferences(context).apply {
             setupComplete = true
             caseColour = CaseColour.Lime
-            compactLayout = true
             inputMode = T9Mode.Numeric
             hiddenApps = setOf("builtin:Mail", "builtin:Vault")
         }
@@ -74,7 +73,6 @@ class SidekitConfigProviderTest {
         assertTrue(config.isCompatible())
         assertTrue(config.setupComplete)
         assertEquals(CaseColour.Lime.name, config.caseColour)
-        assertTrue(config.compactLayout)
         assertEquals(T9Mode.Numeric.name, config.inputMode)
         assertEquals(KeypadModule.T9.name, config.keypadModule)
         assertEquals(KeypadModule.Qwerty.name, config.customModule)
@@ -103,7 +101,7 @@ class SidekitConfigProviderTest {
         }
         context.contentResolver.registerContentObserver(configUri, true, observer)
         try {
-            SidekitPreferences(context).compactLayout = true
+            SidekitPreferences(context).caseColour = CaseColour.Lime
             shadowOf(Looper.getMainLooper()).idle()
             assertTrue(changes.get() > 0)
         } finally {

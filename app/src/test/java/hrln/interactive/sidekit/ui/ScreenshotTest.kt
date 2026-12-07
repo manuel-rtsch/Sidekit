@@ -72,7 +72,7 @@ class ScreenshotTest {
 
     @Test fun launcherList() = shoot("launcher_list_36-2", launcher(LauncherUiState(layout = LauncherLayout.List)))
 
-    /** The same frame with Settings → Compact layout on: header 65 instead of 103, bar 100 instead of 112. */
+    /** The old compact preset, kept to show it now renders the default one-line header. */
     @Test fun launcherGridCompact() {
         compose.setContent {
             hrln.interactive.sidekit.design.theme.SidekitTheme(

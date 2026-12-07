@@ -136,6 +136,12 @@ internal class ActionSlot(
     var contentMaxWidth: Int = 0
 
     /**
+     * Whether the current label needs more room than the keypad bar gives it. Written by the
+     * label's layout so the bar can ask the canvas for the tall height.
+     */
+    var needsRoom: Boolean = false
+
+    /**
      * The newest action published for this button, for click handling. Can be newer than [action]:
      * a screen that recomposes rebuilds its actions with fresh handlers but the same look, and
      * swapping those into [action] would recompose the button (and, for one frame before
@@ -281,6 +287,15 @@ internal fun alignSlotsToTarget(slots: MutableList<ActionSlot>, target: List<Act
 internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
     val model = remember { ActionBarModel() }
     val scope = rememberCoroutineScope()
+    // A wrapped label needs the taller bar: its slots are wider there and it keeps the leading a
+    // two-row label was designed for. Report once per change, and clear the request when the bar
+    // leaves so a prompt cannot leave the next screen's bar grown.
+    val room = LocalActionBarRoom.current
+    val barKey = remember { Any() }
+    val roomRequested = remember { booleanArrayOf(false) }
+    DisposableEffect(room, barKey) {
+        onDispose { room.request(barKey, false) }
+    }
     // Publishers notify synchronously (same frame as the screen's recomposition); the SideEffect
     // is a backstop for changes that arrive without a notification. Both are idempotent.
     DisposableEffect(state, model) {
@@ -314,13 +329,20 @@ internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
     val inputMode = LocalInputModeManager.current
     val focusByKey = remember(model, inputMode) {
         { key: String? ->
-            // A clickable button is Focusability.SystemDefined, so it cannot take focus while
-            // Compose still thinks the last input was a touch. requestInputMode(Keyboard) leaves
-            // Android's touch mode first, then the focus request can land.
-            inputMode.requestInputMode(InputMode.Keyboard)
-            val target = model.slots.firstOrNull { !it.removing && (key == null || it.key == key) }
-            // The slot may be known but not yet composed (the bar morphs a frame late).
-            target != null && runCatching { target.focusRequester.requestFocus() }.getOrDefault(false)
+            // A cursor is only meaningful with a keypad, and asking for one is not free: entering
+            // the keyboard input mode leaves Android's touch mode, which flips the whole app —
+            // the header's Options button disappears and the bar shrinks — under the finger that
+            // just opened a prompt. A touch-initiated bar therefore gets no cursor and stays in
+            // touch mode; the first key press moves focus in (see revealFocusOnKeys).
+            inputMode.inputMode != InputMode.Touch && run {
+                // A clickable button is Focusability.SystemDefined, so it cannot take focus while
+                // Compose still thinks the last input was a touch. requestInputMode(Keyboard)
+                // leaves Android's touch mode first, then the focus request can land.
+                inputMode.requestInputMode(InputMode.Keyboard)
+                val target = model.slots.firstOrNull { !it.removing && (key == null || it.key == key) }
+                // The slot may be known but not yet composed (the bar morphs a frame late).
+                target != null && runCatching { target.focusRequester.requestFocus() }.getOrDefault(false)
+            }
         }
     }
     DisposableEffect(state, focusByKey) {
@@ -354,7 +376,7 @@ internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(spacing.actionBarHeight)
+            .height(LocalActionBarHeight.current)
             .onFocusChanged { state.setBarFocused(it.hasFocus) }
             // The bar is drawn over the content, so the geometric Up search from a bar button
             // has nothing reliable to find (especially once the list has scrolled). Hand Up
@@ -386,6 +408,21 @@ internal fun ActionBarHost(state: ChromeState, modifier: Modifier = Modifier) {
             // Sized to the slot so its layer can clip to it. The labels inside are measured against
             // contentMaxWidth (see fitToSlot), not this width, so they are not re-shaped per frame.
             contents[i].measure(Constraints.fixed(widths[i].roundToInt().coerceAtLeast(0), height))
+        }
+
+        // Labels have settled on their settled widths by now. Ask for the roomier bar when a
+        // visible label does not fit the keypad height; the canvas ignores the request in touch
+        // mode or with adaptivity off.
+        var needsRoom = false
+        for (i in 0 until n) {
+            if (!slots[i].removing && slots[i].needsRoom) {
+                needsRoom = true
+                break
+            }
+        }
+        if (needsRoom != roomRequested[0]) {
+            roomRequested[0] = needsRoom
+            room.request(barKey, needsRoom)
         }
 
         layout(width, height) {
@@ -556,7 +593,11 @@ private fun SlotContent(slot: ActionSlot) {
                 }
             )
         }
-        ActionContent(current, Modifier.fitToSlot(slot, distance, current, previous != null, stale))
+        ActionContent(
+            current,
+            Modifier.fitToSlot(slot, distance, current, previous != null, stale),
+            onNeedsRoom = { slot.needsRoom = it }
+        )
     }
 }
 
@@ -646,7 +687,8 @@ private fun ActionLabel(
     style: TextStyle,
     wrappedStyle: TextStyle,
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onNeedsRoom: ((Boolean) -> Unit)? = null
 ) {
     // A wrapped label may measure a handful of candidate scales while it settles; keep them all
     // cached so a morph re-uses the shaped text instead of shaping it every frame.
@@ -654,6 +696,8 @@ private fun ActionLabel(
     val labelStyle = remember(style, color) { style.copy(color = color, textAlign = TextAlign.Center) }
     val wrappedLabelStyle = remember(wrappedStyle, color) { wrappedStyle.copy(color = color, textAlign = TextAlign.Center) }
     var drawn by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val keypadHeight = with(LocalDensity.current) { ActionBarHeightKeypad.roundToPx() }
+    val reportedRoom = remember { booleanArrayOf(false) }
     Layout(
         content = {},
         modifier = modifier.drawWithContent {
@@ -669,6 +713,19 @@ private fun ActionLabel(
         val bounds = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
         val result = measureActionLabel(measurer, text, labelStyle, wrappedLabelStyle, bounds)
         drawn = result
+        if (onNeedsRoom != null) {
+            // Decide against the keypad bar, even when the bar is already tall: the tall bar gives a
+            // flexible label no more width (its square neighbours take more), so a label that needs
+            // two rows at the keypad height still needs them here. Probing at the current height
+            // instead would see the label fit once tall and shrink back, only to clip again.
+            val probeBounds = bounds.copy(maxHeight = min(bounds.maxHeight, keypadHeight))
+            val probe = measurer.measure(text, labelStyle, overflow = TextOverflow.Ellipsis, maxLines = 2, constraints = probeBounds)
+            val needsRoom = probe.hasVisualOverflow || probe.lineCount > 1
+            if (needsRoom != reportedRoom[0]) {
+                reportedRoom[0] = needsRoom
+                onNeedsRoom(needsRoom)
+            }
+        }
         val width = result.tightWidth().coerceAtMost(constraints.maxWidth)
         layout(width, result.size.height) {}
     }
@@ -802,8 +859,11 @@ private fun TextLayoutResult.tightWidth(): Int {
 }
 
 @Composable
-private fun ActionContent(action: SideAction, modifier: Modifier) {
+private fun ActionContent(action: SideAction, modifier: Modifier, onNeedsRoom: ((Boolean) -> Unit)? = null) {
     val spacing = SidekitTheme.spacing
+    // A slot that loses its label no longer needs the tall bar. Nothing measures text in that
+    // case, so the flag has to be cleared here rather than by the label's own layout.
+    if (action.label == null) onNeedsRoom?.invoke(false)
     val foreground = SidekitTheme.colors.contentColorFor(action.tone.color(SidekitTheme.colors))
     Row(
         modifier = modifier,
@@ -840,7 +900,8 @@ private fun ActionContent(action: SideAction, modifier: Modifier) {
                     // Drawn text does not expose semantics on its own. Always expose the label as
                     // text so tests and accessibility can find the button by what it says, even
                     // when the action also has a content description.
-                    .semantics { text = AnnotatedString(label) }
+                    .semantics { text = AnnotatedString(label) },
+                onNeedsRoom = onNeedsRoom
             )
         }
         if (icon != null && action.iconAtEnd) SidekitIconImage(icon, tint = foreground)

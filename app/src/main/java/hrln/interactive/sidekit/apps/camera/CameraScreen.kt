@@ -49,6 +49,7 @@ import hrln.interactive.sidekit.apps.media.rememberPermissionState
 import hrln.interactive.sidekit.apps.photos.AlbumKey
 import hrln.interactive.sidekit.apps.photos.photosViewerRoute
 import hrln.interactive.sidekit.design.action.ActionTone
+import hrln.interactive.sidekit.design.action.LocalActionBarHeight
 import hrln.interactive.sidekit.design.action.PublishChrome
 import hrln.interactive.sidekit.design.action.SideAction
 import hrln.interactive.sidekit.design.components.SidekitIconImage
@@ -127,7 +128,7 @@ fun CameraScreen(
     ) {
         Viewfinder(state.flashOn, onToggleFlash, onStart, onSurface, onStop, Modifier.weight(1f).fillMaxWidth())
         Spacer(Modifier.height(SidekitTheme.spacing.pageGap))
-        Spacer(Modifier.height(SidekitTheme.spacing.actionBarHeight))
+        Spacer(Modifier.height(LocalActionBarHeight.current))
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     PublishChrome(
