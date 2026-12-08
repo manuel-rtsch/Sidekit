@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.15.0 — 2026-12-08
 
 - **The action bar follows the input mode.** A finger needs a bigger target than a D-pad, so the
   bar is 100 dp tall in touch mode and 80 dp with the keypad, which gives the body a row back.
